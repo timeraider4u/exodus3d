@@ -63,14 +63,24 @@ struct Converter<'a> {
 }
 
 impl Converter<'_> {
+    /// Converts one file. A mask that the file cannot use, because it is
+    /// not a Windows bitmap after all, converts as an image of its own.
     pub(super) fn convert_file(&mut self, file: &Path, mask: Option<&PathBuf>, explicit: bool) {
+        let mask_used = self.convert_detected(file, mask, explicit);
+        if !mask_used && let Some(mask) = mask {
+            self.convert_file(mask, None, false);
+        }
+    }
+
+    /// Converts one file by its kind. Returns whether `mask` was used.
+    fn convert_detected(&mut self, file: &Path, mask: Option<&PathBuf>, explicit: bool) -> bool {
         let source = self.inputs.relative(file);
         let data = match read_limited(file) {
             Ok(data) => data,
             Err(reason) => {
                 self.report
                     .push(Item::failed(source, Format::Unknown, reason));
-                return;
+                return false;
             }
         };
         let extension = file
@@ -79,7 +89,8 @@ impl Converter<'_> {
             .unwrap_or_default();
         let target_dir = self.output.target_dir(file);
         let stem = stem(file);
-        match (FileKind::detect(&data), extension.as_str()) {
+        let kind = FileKind::detect(&data);
+        match (kind, extension.as_str()) {
             (Some(FileKind::Container), "txl") => self.library(&source, &data, &target_dir.join(safe_name(&stem))),
             (Some(FileKind::Container), _) => self.not_texture(
                 &source,
@@ -119,6 +130,7 @@ impl Converter<'_> {
             }
             _ => self.not_texture(&source, explicit, "not a texture file"),
         }
+        kind == Some(FileKind::Bmp)
     }
 
     pub(super) fn not_texture(&mut self, source: &str, explicit: bool, reason: &str) {

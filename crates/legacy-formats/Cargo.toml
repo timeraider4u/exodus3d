@@ -9,5 +9,14 @@ publish.workspace = true
 
 [dependencies]
 
+[features]
+# Writers for small test files, used by tests and fuzz seeds; never by
+# the conversion itself.
+test-support = []
+
+[dev-dependencies]
+# The tests use the writers for small generated files.
+legacy-formats = { path = ".", features = ["test-support"] }
+
 [lints]
 workspace = true

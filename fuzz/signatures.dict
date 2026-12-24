@@ -1,0 +1,10 @@
+# Signatures and tags of the old formats (spec 2.2, 2.3, 3.2, 3.4, 7.8).
+"VF00"
+"CF00"
+"DT01"
+"GeBm"
+"BM"
+"EEGC"
+"EEAF"
+"WAD2"
+"\xff\xff\xff\xff"

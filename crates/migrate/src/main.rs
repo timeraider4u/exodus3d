@@ -3,10 +3,16 @@
 //! Each subcommand reads one kind of old file and writes the new format. The
 //! original files are only read, never changed.
 
+mod output;
+mod report;
+mod textures;
+
+use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
+use legacy_formats::gebm::Format18;
 
 /// Convert old game files to modern formats.
 #[derive(Debug, Parser)]
@@ -18,44 +24,71 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
-    /// Convert textures to PNG.
+    /// Convert textures and images to PNG: texture libraries (.txl), native
+    /// bitmaps, .bmp files, and the old editor's EEGC, WAD2, .gfx and .pal
+    /// files.
     Textures {
         /// A texture file, or a folder that is searched for them.
         input: PathBuf,
-        /// The folder the PNG files are written to.
+        /// The folder the PNG files are written to. It must not lie inside
+        /// the input folder.
         #[arg(short, long)]
         output: PathBuf,
+        /// Replace PNG files that already exist.
+        #[arg(long)]
+        overwrite: bool,
+        /// Do not use A_NAME.bmp as the alpha channel of NAME.bmp in the same
+        /// folder.
+        #[arg(long)]
+        no_alpha_masks: bool,
+        /// Read pixel format 18 in texture libraries as B, G, R, A, the way
+        /// the RealityFactory texture packer wrote it.
+        #[arg(long)]
+        realityfactory_format18: bool,
     },
 }
 
-/// A conversion that cannot run, with the message shown to the user.
-#[derive(Debug)]
-struct Failure(String);
-
-fn run(cli: Cli) -> Result<(), Failure> {
-    match cli.command {
-        Command::Textures { input, output } => Err(Failure(format!(
-            "texture conversion is not available yet (planned for milestone 2); \
-             nothing was read from {} or written to {}",
-            input.display(),
-            output.display()
-        ))),
-    }
-}
-
 fn main() -> ExitCode {
-    match run(Cli::parse()) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(Failure(message)) => {
-            eprintln!("migrate: {message}");
-            ExitCode::FAILURE
+    match Cli::parse().command {
+        Command::Textures {
+            input,
+            output,
+            overwrite,
+            no_alpha_masks,
+            realityfactory_format18,
+        } => {
+            let options = textures::Options {
+                input,
+                output,
+                overwrite,
+                alpha_masks: !no_alpha_masks,
+                format18: if realityfactory_format18 {
+                    Format18::RealityFactoryPacker
+                } else {
+                    Format18::AsSpecified
+                },
+            };
+            match textures::run(&options) {
+                Ok(report) => {
+                    let mut stdout = std::io::stdout().lock();
+                    if let Err(e) = report.write(&mut stdout).and_then(|()| stdout.flush()) {
+                        eprintln!("migrate: cannot write the report: {e}");
+                        return ExitCode::FAILURE;
+                    }
+                    if report.failed() > 0 {
+                        ExitCode::FAILURE
+                    } else {
+                        ExitCode::SUCCESS
+                    }
+                }
+                Err(textures::RunError(message)) => {
+                    eprintln!("migrate: {message}");
+                    ExitCode::FAILURE
+                }
+            }
         }
     }
 }
-
-// The old-format parsers are linked from the start, so the dependency rule
-// (only `migrate` uses `legacy-formats`) is visible in the build graph.
-use legacy_formats as _;
 
 #[cfg(test)]
 mod tests {
@@ -70,14 +103,14 @@ mod tests {
     #[test]
     fn textures_needs_an_output_folder() {
         assert!(Cli::try_parse_from(["migrate", "textures", "in"]).is_err());
-        let cli = Cli::try_parse_from(["migrate", "textures", "in", "-o", "out"]).unwrap();
-        assert!(matches!(cli.command, Command::Textures { .. }));
-    }
-
-    #[test]
-    fn unfinished_conversion_fails_clearly() {
-        let cli = Cli::try_parse_from(["migrate", "textures", "in", "-o", "out"]).unwrap();
-        let Failure(message) = run(cli).unwrap_err();
-        assert!(message.contains("milestone 2"));
+        let cli =
+            Cli::try_parse_from(["migrate", "textures", "in", "-o", "out", "--overwrite"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Command::Textures {
+                overwrite: true,
+                ..
+            }
+        ));
     }
 }

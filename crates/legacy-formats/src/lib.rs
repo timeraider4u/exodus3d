@@ -21,11 +21,13 @@
 )]
 
 pub mod bmp;
+pub mod bsp;
 pub mod container;
 pub mod editor;
 mod error;
 pub mod gebm;
 mod image;
+pub mod motion;
 pub mod pixel;
 mod reader;
 pub mod txl;

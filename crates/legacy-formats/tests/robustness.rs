@@ -3,6 +3,7 @@
 //! a huge allocation. The fuzz targets in `fuzz/` explore further.
 
 use legacy_formats::bmp::Bmp;
+use legacy_formats::bsp::Level;
 use legacy_formats::editor::{EegcLibrary, Gfx, Wad2, parse_palette};
 use legacy_formats::gebm::{Bitmap, Format18};
 use legacy_formats::txl::TextureLibrary;
@@ -34,6 +35,15 @@ fn parse_everything(data: &[u8]) {
         let _ = g.to_rgba();
     }
     let _ = parse_palette(data);
+    if let Ok(level) = Level::parse(data) {
+        for t in 0..level.textures.len() {
+            let _ = level.texture_rgba(t as u32, true);
+        }
+        for f in &level.faces {
+            let _ = level.face_vertices(f);
+        }
+        let _ = level.model_motions();
+    }
 }
 
 fn damage(name: &str, good: &[u8]) {
@@ -72,6 +82,7 @@ fn samples() -> Vec<(&'static str, Vec<u8>)> {
     let mut palette = [[0u8; 3]; 256];
     palette[3] = [1, 2, 3];
     vec![
+        ("level", writers::level(None)),
         (
             "library",
             writers::container(

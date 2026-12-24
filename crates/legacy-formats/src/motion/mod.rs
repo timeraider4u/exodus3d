@@ -86,6 +86,16 @@ pub enum RotationInterpolation {
 }
 
 impl TranslationInterpolation {
+    /// The key-list code 0–2 of this interpolation (spec 5.10).
+    #[must_use]
+    pub fn code(self) -> u32 {
+        match self {
+            Self::Linear => 0,
+            Self::Hermite => 1,
+            Self::HermiteZeroTangents => 2,
+        }
+    }
+
     /// The interpolation of key-list code 0–2 (spec 5.10).
     #[must_use]
     pub fn from_code(code: u32) -> Option<Self> {
@@ -99,6 +109,16 @@ impl TranslationInterpolation {
 }
 
 impl RotationInterpolation {
+    /// The key-list code 0–2 of this interpolation (spec 5.10).
+    #[must_use]
+    pub fn code(self) -> u32 {
+        match self {
+            Self::Linear => 0,
+            Self::Slerp => 1,
+            Self::Squad => 2,
+        }
+    }
+
     /// The interpolation of key-list code 0–2 (spec 5.10).
     #[must_use]
     pub fn from_code(code: u32) -> Option<Self> {

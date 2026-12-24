@@ -85,6 +85,15 @@ ecb107476bcc693113ed10094e1f0c60d5ea5e8dea4cec9b46e117f50f44f7ca  FORMAT_SPEC.md
   `editor/gedit.txl`, `editor/fusion.pal`, `editor/fusion.wad` and
   `gtest/levels/gedit.txl` to settle `FORMAT_NOTES.md` FN-001 and FN-002.
   The scripts were written from the spec and kept outside the repository.
+- From `docs/spec/FORMAT_SPEC.md`, for milestone 3: section 4 in full and
+  sections 5.5-5.10 (motions, which compiled levels contain). From
+  `ENGINE_REQUIREMENTS.md`: the lines found by searching for units, scale,
+  glTF and lightmaps (the coordinate note and 1.2, 2.5, 4.1, 6.1, 6.7, 7.2,
+  7.3, 7.13, 8.4).
+- Sample files, for milestone 3: both compiled levels were converted by
+  `migrate levels`. One short observation script, written from spec 4.2 and
+  4.15 and kept outside the repository, read their models chunks to settle
+  `FORMAT_NOTES.md` FN-003.
 - `docs/BRIEF.md`.
 
 ## Web use
@@ -97,3 +106,8 @@ ecb107476bcc693113ed10094e1f0c60d5ea5e8dea4cec9b46e117f50f44f7ca  FORMAT_SPEC.md
   dependency is added (recorded in the commit that adds it).
 - No web search was used for milestone 2: every format fact comes from the
   spec or from the samples.
+- Milestone 3, 2026-12-24: tools for checking the output, downloaded to a
+  scratch folder outside the repository: the Khronos glTF Validator
+  2.0.0-dev.3.10 (Apache-2.0, from its GitHub releases page) and Blender
+  5.3.1 (GPL, from download.blender.org, checksum verified). No format
+  information was looked up.

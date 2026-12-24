@@ -43,3 +43,17 @@ path = "fuzz_targets/editor_files.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "level"
+path = "fuzz_targets/level.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "motion"
+path = "fuzz_targets/motion.rs"
+test = false
+doc = false
+bench = false

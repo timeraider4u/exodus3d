@@ -17,13 +17,13 @@ Genesis3D code: see [Clean-room rewrite](#clean-room-rewrite).
 
 ## Status
 
-Early work. Milestones 1 and 2 of 8 are in place: the workspace, and the conversion of old
-textures to PNG. Nothing can be played yet. The plan is in [`docs/BRIEF.md`](docs/BRIEF.md).
+Early work. Milestones 1 to 3 of 8 are in place: the workspace, and the conversion of old
+textures to PNG and of compiled levels to glTF. Nothing can be played yet. The plan is in [`docs/BRIEF.md`](docs/BRIEF.md).
 
 | Part | What it does | State |
 |---|---|---|
-| `crates/legacy-formats` | Reads old game files into plain Rust data | Texture formats |
-| `crates/migrate` | Command-line converter from old files to the new formats | `migrate textures` |
+| `crates/legacy-formats` | Reads old game files into plain Rust data | Textures, compiled levels, motions |
+| `crates/migrate` | Command-line converter from old files to the new formats | `migrate textures`, `migrate levels` |
 | `crates/assets` | The one asynchronous interface for loading assets, from disk, the web or memory | Usable |
 
 The engine crates (`scene`, `render`, `physics`, `audio`, `runtime`, `brush`), the editor and the
@@ -49,6 +49,17 @@ It reads texture libraries (`.txl`), native bitmaps, `.bmp` files, and the old e
 `WAD2`, `.gfx` and `.pal` files. An `A_NAME.bmp` beside `NAME.bmp` becomes that image's alpha
 channel. The original files are never changed, and the report lists every image, with anything that
 was dropped or approximated.
+
+To convert compiled levels (`.bsp`) to glTF 2.0 binary files (`.glb`):
+
+```sh
+cargo run --release -p migrate -- levels path/to/levels -o converted
+```
+
+Each level becomes one `.glb` with its geometry and textures, its lights as `KHR_lights_punctual`
+point lights, every entity as a node with its key/value pairs in `extras`, and the motions of doors
+and lifts as animations. One old unit becomes one centimetre (`--scale` changes this). The baked
+lightmaps are not carried over: the new engine rebuilds lighting from the lights.
 
 To run every check that continuous integration runs:
 

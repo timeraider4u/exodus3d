@@ -86,7 +86,7 @@ fn converts_a_folder_and_reports_each_image() {
         "{report}"
     );
     assert!(
-        report.contains("Not texture files, left alone: 1 (1 .wav)"),
+        report.contains("Other files, left alone: 1 (1 .wav)"),
         "{report}"
     );
     let _ = fs::remove_dir_all(root);

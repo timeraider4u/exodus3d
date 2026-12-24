@@ -9,8 +9,10 @@ publish.workspace = true
 
 [dependencies]
 clap.workspace = true
+gltf-json.workspace = true
 legacy-formats.workspace = true
 png.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
 legacy-formats = { workspace = true, features = ["test-support"] }

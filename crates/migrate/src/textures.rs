@@ -427,7 +427,7 @@ fn find_mask_pairs(files: &[PathBuf]) -> HashMap<PathBuf, PathBuf> {
 }
 
 /// All files below `root`, sorted; symbolic links are not followed.
-fn walk(root: &Path) -> Result<Vec<PathBuf>, RunError> {
+pub(crate) fn walk(root: &Path) -> Result<Vec<PathBuf>, RunError> {
     let mut files = Vec::new();
     let mut folders = vec![root.to_path_buf()];
     while let Some(folder) = folders.pop() {
@@ -450,7 +450,7 @@ fn walk(root: &Path) -> Result<Vec<PathBuf>, RunError> {
     Ok(files)
 }
 
-fn read_limited(file: &Path) -> Result<Vec<u8>, String> {
+pub(crate) fn read_limited(file: &Path) -> Result<Vec<u8>, String> {
     let size = fs::metadata(file)
         .map_err(|e| format!("cannot read: {e}"))?
         .len();

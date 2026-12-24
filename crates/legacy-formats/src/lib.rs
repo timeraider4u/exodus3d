@@ -20,8 +20,51 @@
     )
 )]
 
+pub mod bmp;
+pub mod container;
+pub mod editor;
 mod error;
+pub mod gebm;
+mod image;
+pub mod pixel;
 mod reader;
+pub mod txl;
+
+#[cfg(feature = "test-support")]
+pub mod writers;
 
 pub use error::{ParseError, ParseResult};
+pub use image::{DecodeNotes, RgbaImage, decode_windows_1252};
+pub use pixel::PixelFormat;
 pub use reader::ByteReader;
+
+/// What kind of old file some bytes are, by their signature.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileKind {
+    /// A container, "VF00" or "CF00" (spec 2); texture libraries and actors.
+    Container,
+    /// A native bitmap, "GeBm" (spec 3.2).
+    NativeBitmap,
+    /// A Windows bitmap, "BM" (spec 3.4).
+    Bmp,
+    /// The old texture library, "EEGC" (spec 7.8).
+    EegcLibrary,
+    /// A WAD2 texture collection (spec 7.8).
+    Wad2,
+}
+
+impl FileKind {
+    /// Recognises a file by its first bytes. Palettes and `.gfx` images have
+    /// no signature and are recognised by their file extension instead.
+    #[must_use]
+    pub fn detect(data: &[u8]) -> Option<Self> {
+        match data.get(..4)? {
+            b"VF00" | b"CF00" => Some(Self::Container),
+            b"GeBm" => Some(Self::NativeBitmap),
+            b"EEGC" => Some(Self::EegcLibrary),
+            b"WAD2" => Some(Self::Wad2),
+            [b'B', b'M', ..] => Some(Self::Bmp),
+            _ => None,
+        }
+    }
+}

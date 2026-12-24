@@ -1,0 +1,13 @@
+[package]
+name = "legacy-formats"
+description = "Parses old game files into plain Rust data. Used only by the migration tools."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

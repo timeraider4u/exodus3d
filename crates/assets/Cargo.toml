@@ -1,0 +1,22 @@
+[package]
+name = "assets"
+description = "The one asynchronous interface through which engine crates load assets, with disk, web and in-memory sources."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+web-sys = { workspace = true, features = ["Window", "Response"] }
+
+[dev-dependencies]
+pollster.workspace = true
+
+[lints]
+workspace = true

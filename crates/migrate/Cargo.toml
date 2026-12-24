@@ -10,6 +10,11 @@ publish.workspace = true
 [dependencies]
 clap.workspace = true
 legacy-formats.workspace = true
+png.workspace = true
+
+[dev-dependencies]
+legacy-formats = { workspace = true, features = ["test-support"] }
+png.workspace = true
 
 [lints]
 workspace = true

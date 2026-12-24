@@ -17,13 +17,13 @@ Genesis3D code: see [Clean-room rewrite](#clean-room-rewrite).
 
 ## Status
 
-Early work. Milestone 1 of 8 is in place: the workspace, its checks and the metrics. Nothing can be
-converted or played yet. The plan is in [`docs/BRIEF.md`](docs/BRIEF.md).
+Early work. Milestones 1 and 2 of 8 are in place: the workspace, and the conversion of old
+textures to PNG. Nothing can be played yet. The plan is in [`docs/BRIEF.md`](docs/BRIEF.md).
 
 | Part | What it does | State |
 |---|---|---|
-| `crates/legacy-formats` | Reads old game files into plain Rust data | Bounds-checked byte reader |
-| `crates/migrate` | Command-line converter from old files to the new formats | Command line only |
+| `crates/legacy-formats` | Reads old game files into plain Rust data | Texture formats |
+| `crates/migrate` | Command-line converter from old files to the new formats | `migrate textures` |
 | `crates/assets` | The one asynchronous interface for loading assets, from disk, the web or memory | Usable |
 
 The engine crates (`scene`, `render`, `physics`, `audio`, `runtime`, `brush`), the editor and the
@@ -38,6 +38,17 @@ cargo build --workspace
 cargo test --workspace
 cargo run -p migrate -- --help
 ```
+
+To convert old textures and images to PNG, a single file or a whole folder:
+
+```sh
+cargo run --release -p migrate -- textures path/to/old/files -o converted
+```
+
+It reads texture libraries (`.txl`), native bitmaps, `.bmp` files, and the old editor's `EEGC`,
+`WAD2`, `.gfx` and `.pal` files. An `A_NAME.bmp` beside `NAME.bmp` becomes that image's alpha
+channel. The original files are never changed, and the report lists every image, with anything that
+was dropped or approximated.
 
 To run every check that continuous integration runs:
 

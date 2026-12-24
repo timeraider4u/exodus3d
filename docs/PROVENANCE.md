@@ -77,6 +77,14 @@ ecb107476bcc693113ed10094e1f0c60d5ea5e8dea4cec9b46e117f50f44f7ca  FORMAT_SPEC.md
   not opened.
 - From `docs/spec/`: `METRICS.md` in full, for the old figures in
   `docs/METRICS.md` (milestone 1).
+- From `docs/spec/FORMAT_SPEC.md`, for milestone 2: sections 1-3 in full,
+  and 7.8, 7.10 and 7.11. From `ENGINE_REQUIREMENTS.md`: the lines about
+  alpha and transparency (7.5, 7.6, 7.7, 7.12, 7.13).
+- Sample files, for milestone 2: all texture and image samples were
+  converted by `scripts/sample-run.sh`. Two short observation scripts read
+  `editor/gedit.txl`, `editor/fusion.pal`, `editor/fusion.wad` and
+  `gtest/levels/gedit.txl` to settle `FORMAT_NOTES.md` FN-001 and FN-002.
+  The scripts were written from the spec and kept outside the repository.
 - `docs/BRIEF.md`.
 
 ## Web use
@@ -87,3 +95,5 @@ ecb107476bcc693113ed10094e1f0c60d5ea5e8dea4cec9b46e117f50f44f7ca  FORMAT_SPEC.md
   material was opened.
 - crates.io and GitHub, to check crate versions and licences before each
   dependency is added (recorded in the commit that adds it).
+- No web search was used for milestone 2: every format fact comes from the
+  spec or from the samples.

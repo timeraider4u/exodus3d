@@ -1,5 +1,6 @@
 //! The engine's native bitmap, "GeBm" (spec 3.2).
 
+use crate::error::invalid;
 use crate::pixel::{PixelFormat, UnsupportedFormat};
 use crate::{ByteReader, DecodeNotes, ParseError, ParseResult, RgbaImage};
 
@@ -411,11 +412,4 @@ fn pixel_bytes(width: u32, height: u32, format: PixelFormat) -> Option<usize> {
         .ok()?
         .checked_mul(usize::try_from(height).ok()?)?
         .checked_mul(format.bytes_per_pixel())
-}
-
-fn invalid(offset: usize, reason: impl Into<String>) -> ParseError {
-    ParseError::Invalid {
-        offset,
-        reason: reason.into(),
-    }
 }

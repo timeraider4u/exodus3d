@@ -4,6 +4,7 @@
 //! between them, so that code using a [`Level`] can index its lists with
 //! the stored values without further checks.
 
+use crate::error::invalid;
 use crate::image::decode_windows_1252;
 use crate::motion::{ModelMotion, parse_model_motions};
 use crate::{ByteReader, ParseError, ParseResult, RgbaImage};
@@ -1112,11 +1113,4 @@ fn finite(r: &mut ByteReader<'_>) -> ParseResult<f32> {
 
 fn vec3(r: &mut ByteReader<'_>) -> ParseResult<Vec3> {
     Ok([finite(r)?, finite(r)?, finite(r)?])
-}
-
-fn invalid(offset: usize, reason: impl Into<String>) -> ParseError {
-    ParseError::Invalid {
-        offset,
-        reason: reason.into(),
-    }
 }

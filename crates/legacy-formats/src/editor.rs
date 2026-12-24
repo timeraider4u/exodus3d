@@ -2,8 +2,9 @@
 //! texture library, the `WAD2` texture collection, palettes and `.gfx`
 //! images.
 
+use crate::error::invalid;
 use crate::image::decode_windows_1252;
-use crate::{ByteReader, DecodeNotes, ParseError, ParseResult, RgbaImage};
+use crate::{ByteReader, DecodeNotes, ParseResult, RgbaImage};
 
 /// A palette of 256 colours as R, G, B.
 pub type Palette256 = Vec<[u8; 3]>;
@@ -388,11 +389,4 @@ fn side_product(width: u32, height: u32) -> Option<usize> {
     usize::try_from(width)
         .ok()?
         .checked_mul(usize::try_from(height).ok()?)
-}
-
-fn invalid(offset: usize, reason: impl Into<String>) -> ParseError {
-    ParseError::Invalid {
-        offset,
-        reason: reason.into(),
-    }
 }

@@ -1,8 +1,9 @@
 //! Motions in text form (spec 5.6, 5.7, 5.9, 5.10), as stored in compiled
 //! levels (spec 4.19) and in `.mot` files.
 
+use crate::ParseResult;
+use crate::error::invalid;
 use crate::image::decode_windows_1252;
-use crate::{ParseError, ParseResult};
 
 /// One motion: a set of paths, each animating one bone or model.
 #[derive(Debug, Clone, PartialEq)]
@@ -536,13 +537,6 @@ impl<'a> Lines<'a> {
             ));
         }
         Ok(())
-    }
-}
-
-fn invalid(offset: usize, reason: impl Into<String>) -> ParseError {
-    ParseError::Invalid {
-        offset,
-        reason: reason.into(),
     }
 }
 

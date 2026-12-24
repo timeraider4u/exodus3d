@@ -1,6 +1,7 @@
 //! Windows bitmaps (`.bmp`), in the subset the engine accepts (spec 3.4).
 
-use crate::{ByteReader, DecodeNotes, ParseError, ParseResult, RgbaImage};
+use crate::error::invalid;
+use crate::{ByteReader, DecodeNotes, ParseResult, RgbaImage};
 
 /// File header size in bytes (spec 3.4).
 const FILE_HEADER_LEN: u64 = 14;
@@ -183,12 +184,5 @@ impl Bmp {
             },
             notes,
         ))
-    }
-}
-
-fn invalid(offset: usize, reason: impl Into<String>) -> ParseError {
-    ParseError::Invalid {
-        offset,
-        reason: reason.into(),
     }
 }

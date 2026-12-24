@@ -1,6 +1,7 @@
 //! The "VF00" container, a small file system packed into one file (spec 2).
 //! Texture libraries and actor files use it.
 
+use crate::error::invalid;
 use crate::image::decode_windows_1252;
 use crate::{ByteReader, ParseError, ParseResult};
 
@@ -412,13 +413,6 @@ fn offset_in(base: u64, r: &ByteReader<'_>) -> usize {
     usize::try_from(base)
         .unwrap_or(usize::MAX)
         .saturating_add(r.position())
-}
-
-fn invalid(offset: usize, reason: impl Into<String>) -> ParseError {
-    ParseError::Invalid {
-        offset,
-        reason: reason.into(),
-    }
 }
 
 fn invalid_at(offset: u64, reason: impl Into<String>) -> ParseError {

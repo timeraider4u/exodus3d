@@ -1,0 +1,41 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:best-practices", ":semanticCommitsDisabled", "schedule:weekly"],
+  "minimumReleaseAge": "3 days",
+  "lockFileMaintenance": {
+    "enabled": true,
+    "automerge": true
+  },
+  "packageRules": [
+    {
+      "description": "Merge non-major updates by itself once CI passes. CI includes cargo deny, so a disallowed licence or a known vulnerability stops the merge.",
+      "matchUpdateTypes": ["minor", "patch", "pin", "pinDigest", "digest"],
+      "automerge": true
+    },
+    {
+      "description": "For 0.x crates a minor update may break the API, so it is reviewed by hand.",
+      "matchManagers": ["cargo"],
+      "matchCurrentVersion": "<1.0.0",
+      "matchUpdateTypes": ["minor"],
+      "automerge": false
+    },
+    {
+      "description": "The crates the engine is built on are always reviewed by hand, even for minor updates.",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["wgpu", "winit", "rapier3d", "kira", "egui", "eframe", "gltf", "gltf-json", "glam"],
+      "automerge": false
+    },
+    {
+      "description": "The wasm-bindgen family is released together and must match, so it comes in one pull request.",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["wasm-bindgen", "wasm-bindgen-futures", "js-sys", "web-sys"],
+      "groupName": "wasm-bindgen"
+    },
+    {
+      "description": "One pull request for the non-major GitHub Actions updates.",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "pinDigest", "digest"],
+      "groupName": "GitHub Actions"
+    }
+  ]
+}

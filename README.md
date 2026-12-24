@@ -1,5 +1,11 @@
 # exodus3d
 
+[![CI](https://github.com/timeraider4u/exodus3d/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/timeraider4u/exodus3d/actions/workflows/ci.yml?query=branch%3Amain)
+[![Coverage](https://codecov.io/gh/timeraider4u/exodus3d/branch/main/graph/badge.svg)](https://codecov.io/gh/timeraider4u/exodus3d)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+[![Rust 1.100+](https://img.shields.io/badge/rust-1.100%2B-orange)](https://www.rust-lang.org)
+[![unsafe forbidden](https://img.shields.io/badge/unsafe-forbidden-success)](https://github.com/rust-secure-code/safety-dance)
+
 A game engine in Rust that carries on the Genesis3D 1.x way of working: brush-based levels, a
 level editor with the familiar workflows, and actors with skeletal motions. It uses modern crates
 and standard file formats (PNG, glTF 2.0 and Valve 220 `.map`), and runs on Linux and in web

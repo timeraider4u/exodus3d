@@ -32,9 +32,9 @@ use legacy_formats::{DecodeNotes, FileKind};
 use serde_json::json as value;
 
 use crate::glb::{Glb, empty_node, raw};
-use crate::input::{Inputs, RunError, has_extension, read_limited, stem};
+use crate::input::{Inputs, RunError, check_scale, convert_each, read_limited};
 use crate::math::Vec3;
-use crate::report::{Format, Item, Report};
+use crate::report::{Format, Report};
 use entities::{classes, model_entities, pairs};
 use mesh::Alpha;
 
@@ -57,41 +57,16 @@ pub(crate) const DEFAULT_SCALE: f32 = 0.01;
 
 /// Converts everything under `options.input`.
 pub(crate) fn run(options: &Options) -> Result<Report, RunError> {
-    if !(options.scale.is_finite() && options.scale > 0.0) {
-        return Err(RunError(format!(
-            "scale {} must be a positive number",
-            options.scale
-        )));
-    }
+    check_scale(options.scale)?;
     let (inputs, mut output) = Inputs::open(&options.input, &options.output, options.overwrite)?;
-    let mut report = Report::default();
-    for file in &inputs.files {
-        let source = inputs.relative(file);
-        if !has_extension(file, "bsp") {
-            if inputs.single_file {
-                report.push(Item::failed(
-                    source,
-                    Format::Unknown,
-                    "not a compiled level (.bsp)".to_owned(),
-                ));
-            } else {
-                report.skip(&source);
-            }
-            continue;
-        }
-        let item = match convert(file, options.scale) {
-            Ok((bytes, notes)) => {
-                let dir = output.target_dir(file);
-                match output.write_file(&dir, &stem(file), "glb", &bytes) {
-                    Ok(written) => Item::converted(source, Format::Level, written.path, notes),
-                    Err(e) => Item::failed(source, Format::Level, e.0),
-                }
-            }
-            Err(reason) => Item::failed(source, Format::Level, reason),
-        };
-        report.push(item);
-    }
-    Ok(report)
+    Ok(convert_each(
+        &inputs,
+        &mut output,
+        "bsp",
+        Format::Level,
+        "a compiled level",
+        |file| convert(file, options.scale),
+    ))
 }
 
 fn convert(file: &Path, scale: f32) -> Result<(Vec<u8>, DecodeNotes), String> {
@@ -124,7 +99,6 @@ struct LevelWriter<'a> {
     glb: Glb,
     textures: HashMap<(u32, bool), json::Index<json::Texture>>,
     materials: HashMap<(u32, Alpha), json::Index<json::Material>>,
-    sampler: Option<json::Index<json::texture::Sampler>>,
 }
 
 impl<'a> LevelWriter<'a> {
@@ -136,7 +110,6 @@ impl<'a> LevelWriter<'a> {
             glb: Glb::new(),
             textures: HashMap::new(),
             materials: HashMap::new(),
-            sampler: None,
         }
     }
 

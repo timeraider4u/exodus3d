@@ -4,13 +4,18 @@
 use gltf_json as json;
 use json::validation::Checked::Valid;
 use json::validation::USize64;
+use legacy_formats::RgbaImage;
 use serde_json::json as value;
+
+use crate::output::encode_png;
 
 /// A glTF document being built, with its binary buffer.
 pub(crate) struct Glb {
     /// The JSON document.
     pub(crate) root: json::Root,
     bin: Vec<u8>,
+    /// The one texture sampler, once a texture needs it.
+    sampler: Option<json::Index<json::texture::Sampler>>,
 }
 
 impl Glb {
@@ -26,6 +31,7 @@ impl Glb {
         Self {
             root,
             bin: Vec::new(),
+            sampler: None,
         }
     }
 
@@ -102,6 +108,74 @@ impl Glb {
         })
     }
 
+    /// `image` embedded as PNG, as a texture that repeats in both
+    /// directions with linear filtering.
+    pub(crate) fn texture(
+        &mut self,
+        image: &RgbaImage,
+        name: Option<String>,
+    ) -> Result<json::Index<json::Texture>, String> {
+        let png = encode_png(image).map_err(|e| format!("cannot encode a texture: {e}"))?;
+        let view = self.view(&png, None);
+        let source = self.root.push(json::Image {
+            buffer_view: Some(view),
+            mime_type: Some(json::image::MimeType("image/png".to_owned())),
+            name: name.clone(),
+            uri: None,
+            extensions: None,
+            extras: None,
+        });
+        let sampler = match self.sampler {
+            Some(s) => s,
+            None => {
+                let s = self.root.push(json::texture::Sampler {
+                    mag_filter: Some(Valid(json::texture::MagFilter::Linear)),
+                    min_filter: Some(Valid(json::texture::MinFilter::LinearMipmapLinear)),
+                    name: None,
+                    wrap_s: Valid(json::texture::WrappingMode::Repeat),
+                    wrap_t: Valid(json::texture::WrappingMode::Repeat),
+                    extensions: None,
+                    extras: None,
+                });
+                self.sampler = Some(s);
+                s
+            }
+        };
+        Ok(self.root.push(json::Texture {
+            name,
+            sampler: Some(sampler),
+            source,
+            extensions: None,
+            extras: None,
+        }))
+    }
+
+    /// Joint numbers, four per vertex, as glTF's `JOINTS_0` wants them.
+    pub(crate) fn joints_accessor(&mut self, joints: &[[u16; 4]]) -> json::Index<json::Accessor> {
+        let bytes: Vec<u8> = joints
+            .as_flattened()
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
+        let view = self.view(&bytes, Some(json::buffer::Target::ArrayBuffer));
+        self.root.push(json::Accessor {
+            buffer_view: Some(view),
+            byte_offset: None,
+            count: USize64::from(joints.len()),
+            component_type: Valid(json::accessor::GenericComponentType(
+                json::accessor::ComponentType::U16,
+            )),
+            extensions: None,
+            extras: None,
+            type_: Valid(json::accessor::Type::Vec4),
+            min: None,
+            max: None,
+            name: None,
+            normalized: false,
+            sparse: None,
+        })
+    }
+
     pub(crate) fn time_accessor(&mut self, times: &[f32]) -> json::Index<json::Accessor> {
         let min = times.first().copied().unwrap_or_default();
         let max = times.last().copied().unwrap_or_default();
@@ -136,7 +210,7 @@ impl Glb {
             .saturating_add(8)
             .saturating_add(self.bin.len());
         let length =
-            |n: usize| u32::try_from(n).map_err(|_| "the level is too large for .glb".to_owned());
+            |n: usize| u32::try_from(n).map_err(|_| "the result is too large for .glb".to_owned());
         let mut out = Vec::with_capacity(total);
         out.extend_from_slice(b"glTF");
         out.extend_from_slice(&2u32.to_le_bytes());
@@ -148,6 +222,41 @@ impl Glb {
         out.extend_from_slice(b"BIN\0");
         out.extend_from_slice(&self.bin);
         Ok(out)
+    }
+}
+
+/// An opaque, single-sided material without metal or shine: the old
+/// formats have no such terms. `color` multiplies `texture`, if any.
+pub(crate) fn pbr_material(
+    name: String,
+    color: [f32; 4],
+    texture: Option<json::Index<json::Texture>>,
+) -> json::Material {
+    json::Material {
+        alpha_cutoff: None,
+        alpha_mode: Valid(json::material::AlphaMode::Opaque),
+        double_sided: false,
+        name: Some(name),
+        pbr_metallic_roughness: json::material::PbrMetallicRoughness {
+            base_color_factor: json::material::PbrBaseColorFactor(color),
+            base_color_texture: texture.map(|index| json::texture::Info {
+                index,
+                tex_coord: 0,
+                extensions: None,
+                extras: None,
+            }),
+            metallic_factor: json::material::StrengthFactor(0.0),
+            roughness_factor: json::material::StrengthFactor(1.0),
+            metallic_roughness_texture: None,
+            extensions: None,
+            extras: None,
+        },
+        normal_texture: None,
+        occlusion_texture: None,
+        emissive_texture: None,
+        emissive_factor: json::material::EmissiveFactor([0.0; 3]),
+        extensions: None,
+        extras: None,
     }
 }
 

@@ -8,9 +8,8 @@ use legacy_formats::bsp::surface;
 use serde_json::json as value;
 
 use super::LevelWriter;
-use crate::glb::raw;
+use crate::glb::{pbr_material, raw};
 use crate::math::{Vec3, bounds, dot, newell_normal, sub};
-use crate::output::encode_png;
 
 /// How a material lets the background through.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -184,28 +183,8 @@ impl LevelWriter<'_> {
         let material = self.glb.root.push(json::Material {
             alpha_cutoff: cutoff,
             alpha_mode: Valid(mode),
-            double_sided: false,
-            name: Some(name),
-            pbr_metallic_roughness: json::material::PbrMetallicRoughness {
-                base_color_factor: json::material::PbrBaseColorFactor([1.0, 1.0, 1.0, opacity]),
-                base_color_texture: Some(json::texture::Info {
-                    index: image,
-                    tex_coord: 0,
-                    extensions: None,
-                    extras: None,
-                }),
-                metallic_factor: json::material::StrengthFactor(0.0),
-                roughness_factor: json::material::StrengthFactor(1.0),
-                metallic_roughness_texture: None,
-                extensions: None,
-                extras: None,
-            },
-            normal_texture: None,
-            occlusion_texture: None,
-            emissive_texture: None,
-            emissive_factor: json::material::EmissiveFactor([0.0; 3]),
-            extensions: None,
             extras: raw(&extras)?,
+            ..pbr_material(name, [1.0, 1.0, 1.0, opacity], Some(image))
         });
         self.materials.insert((texture, alpha), material);
         Ok(material)
@@ -225,44 +204,12 @@ impl LevelWriter<'_> {
             .level
             .texture_rgba(texture, transparent)
             .ok_or("texture pixels missing")?;
-        let png = encode_png(&rgba).map_err(|e| format!("cannot encode a texture: {e}"))?;
         let name = self
             .level
             .textures
             .get(texture as usize)
             .map(|t| t.name.clone());
-        let view = self.glb.view(&png, None);
-        let image = self.glb.root.push(json::Image {
-            buffer_view: Some(view),
-            mime_type: Some(json::image::MimeType("image/png".to_owned())),
-            name: name.clone(),
-            uri: None,
-            extensions: None,
-            extras: None,
-        });
-        let sampler = match self.sampler {
-            Some(s) => s,
-            None => {
-                let s = self.glb.root.push(json::texture::Sampler {
-                    mag_filter: Some(Valid(json::texture::MagFilter::Linear)),
-                    min_filter: Some(Valid(json::texture::MinFilter::LinearMipmapLinear)),
-                    name: None,
-                    wrap_s: Valid(json::texture::WrappingMode::Repeat),
-                    wrap_t: Valid(json::texture::WrappingMode::Repeat),
-                    extensions: None,
-                    extras: None,
-                });
-                self.sampler = Some(s);
-                s
-            }
-        };
-        let t = self.glb.root.push(json::Texture {
-            name,
-            sampler: Some(sampler),
-            source: image,
-            extensions: None,
-            extras: None,
-        });
+        let t = self.glb.texture(&rgba, name)?;
         self.textures.insert((texture, transparent), t);
         Ok(t)
     }

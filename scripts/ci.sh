@@ -34,6 +34,9 @@ for crate in "${WASM_CRATES[@]}"; do
     fi
 done
 
+step "file sizes (a convention: warns, does not fail)"
+scripts/check-file-size.sh
+
 step "dependency rules"
 scripts/check-deps.sh
 

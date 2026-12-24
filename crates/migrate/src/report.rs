@@ -25,6 +25,8 @@ pub(crate) enum Format {
     Palette,
     /// A compiled level (spec 4).
     Level,
+    /// An actor (spec 5).
+    Actor,
     /// A file that could not be classified or read.
     Unknown,
 }
@@ -40,6 +42,7 @@ impl Format {
             Self::Gfx => "editor images (.gfx)",
             Self::Palette => "palettes (.pal)",
             Self::Level => "compiled levels (.bsp)",
+            Self::Actor => "actors (.act)",
             Self::Unknown => "unreadable files",
         }
     }

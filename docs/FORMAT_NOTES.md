@@ -47,3 +47,29 @@ in `genvs.bsp`, 24 of 24 in `genvs2.bsp`); the world stores (0, 1510) and
 
 Evidence: an observation script, written from spec 4.2 and 4.15, that reads
 the models chunk of both samples.
+
+## FN-004: actor texture coordinate v = 0 is the top row of the bitmap
+
+Spec 5.4 and 5.13 leave open which bitmap row v = 0 refers to. With the
+bitmaps decoded top row first (spec 3.4 rows reversed from the file's
+bottom-up order), the stored (u, v) used unchanged as glTF texture
+coordinates (origin at the top left) puts `dema.act`'s face, the cut-out
+in its suit and the stripes on its legs exactly on the body; with v
+flipped they land on the wrong parts. The other nine actors look right
+the same way. So v = 0 is the top row, v = 1 the bottom row.
+
+Evidence: Blender renders of the converted `dema.act` with v as stored and
+with v flipped, compared by eye.
+
+## FN-005: actor bone attachments are rotations, and normals follow their vertex's bone
+
+Spec 5.8 gives the attachment layout but not its kind. In all 10 sample
+actors (139 bones) every attachment's 3 × 3 part is a rotation: rows of
+unit length at right angles (largest error 4·10⁻⁷) and determinant +1. In
+every triangle corner of the samples the normal's bone equals the vertex's
+bone. `migrate actors` relies on both, so that a bone is a glTF node with
+rotation and translation and a vertex has a single joint; an attachment
+that is not a rotation is replaced by the nearest rotation, with a warning.
+
+Evidence: an observation script, written from spec 5.4 and 5.8, that reads
+every bone and triangle of the 10 sample actors.

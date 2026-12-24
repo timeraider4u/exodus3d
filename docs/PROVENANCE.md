@@ -94,6 +94,15 @@ ecb107476bcc693113ed10094e1f0c60d5ea5e8dea4cec9b46e117f50f44f7ca  FORMAT_SPEC.md
   `migrate levels`. One short observation script, written from spec 4.2 and
   4.15 and kept outside the repository, read their models chunks to settle
   `FORMAT_NOTES.md` FN-003.
+- From `docs/spec/FORMAT_SPEC.md`, for milestone 4: section 5 in full. From
+  `ENGINE_REQUIREMENTS.md`: section 6 (actors).
+- Sample files, for milestone 4: all 10 sample actors were converted by
+  `migrate actors`. Short observation scripts, written from spec 5 and kept
+  outside the repository, read their bones, triangles and motions to settle
+  `FORMAT_NOTES.md` FN-005 and to compute bone positions from spec 5.8 and
+  5.10 for comparison with Blender. Blender renders of `dema.act` settled
+  FN-004. The fuzzer started from two sample actors copied to a scratch
+  folder.
 - `docs/BRIEF.md`.
 
 ## Web use
@@ -111,3 +120,9 @@ ecb107476bcc693113ed10094e1f0c60d5ea5e8dea4cec9b46e117f50f44f7ca  FORMAT_SPEC.md
   2.0.0-dev.3.10 (Apache-2.0, from its GitHub releases page) and Blender
   5.3.1 (GPL, from download.blender.org, checksum verified). No format
   information was looked up.
+- Milestone 4, 2026-12-24: no web search. To find out why Blender played
+  cubic-spline animations differently from the file, two files of Blender's
+  own glTF importer (`io_scene_gltf2/blender/imp/animation_utils.py` and
+  `animation_node.py`, part of the Blender download above) were read: it
+  keeps only the key values and draws its own curve. Nothing was copied;
+  the converter now writes sampled linear keys instead.

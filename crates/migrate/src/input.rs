@@ -4,7 +4,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use legacy_formats::DecodeNotes;
+
 use crate::output::Output;
+use crate::report::{Format, Item, Report};
 
 /// Files larger than this are not read: no sample file comes near it.
 const MAX_INPUT_BYTES: u64 = 256 * 1024 * 1024;
@@ -118,6 +121,56 @@ pub(crate) fn stem(file: &Path) -> String {
     file.file_stem()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_default()
+}
+
+/// Checks a `--scale` value: metres per old unit.
+pub(crate) fn check_scale(scale: f32) -> Result<(), RunError> {
+    if scale.is_finite() && scale > 0.0 {
+        Ok(())
+    } else {
+        Err(RunError(format!("scale {scale} must be a positive number")))
+    }
+}
+
+/// Converts each input file with extension `extension` to one `.glb` file
+/// in the output folder, and reports every file. Other files are skipped,
+/// or fail when they were named on their own.
+pub(crate) fn convert_each(
+    inputs: &Inputs,
+    output: &mut Output,
+    extension: &str,
+    format: Format,
+    what: &str,
+    convert: impl Fn(&Path) -> Result<(Vec<u8>, DecodeNotes), String>,
+) -> Report {
+    let mut report = Report::default();
+    for file in &inputs.files {
+        let source = inputs.relative(file);
+        if !has_extension(file, extension) {
+            if inputs.single_file {
+                report.push(Item::failed(
+                    source,
+                    Format::Unknown,
+                    format!("not {what} (.{extension})"),
+                ));
+            } else {
+                report.skip(&source);
+            }
+            continue;
+        }
+        let item = match convert(file) {
+            Ok((bytes, notes)) => {
+                let dir = output.target_dir(file);
+                match output.write_file(&dir, &stem(file), "glb", &bytes) {
+                    Ok(written) => Item::converted(source, format, written.path, notes),
+                    Err(e) => Item::failed(source, format, e.0),
+                }
+            }
+            Err(reason) => Item::failed(source, format, reason),
+        };
+        report.push(item);
+    }
+    report
 }
 
 #[cfg(test)]

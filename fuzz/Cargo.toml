@@ -57,3 +57,10 @@ path = "fuzz_targets/motion.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "actor"
+path = "fuzz_targets/actor.rs"
+test = false
+doc = false
+bench = false

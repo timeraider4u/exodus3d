@@ -20,6 +20,7 @@
     )
 )]
 
+pub mod actor;
 pub mod bmp;
 pub mod bsp;
 pub mod container;

@@ -3,6 +3,8 @@
 //! Each subcommand reads one kind of old file and writes the new format. The
 //! original files are only read, never changed.
 
+mod actors;
+mod animation;
 mod glb;
 mod input;
 mod levels;
@@ -66,6 +68,21 @@ enum Command {
         #[arg(long, default_value_t = levels::DEFAULT_SCALE)]
         scale: f32,
     },
+    /// Convert actors (.act) to glTF binary files (.glb), with skeleton,
+    /// skin and motions.
+    Actors {
+        /// An .act file, or a folder searched recursively.
+        input: PathBuf,
+        /// Folder for the .glb files.
+        #[arg(short, long)]
+        output: PathBuf,
+        /// Replace files that already exist.
+        #[arg(long)]
+        overwrite: bool,
+        /// Metres per old unit (default: one unit is a centimetre).
+        #[arg(long, default_value_t = levels::DEFAULT_SCALE)]
+        scale: f32,
+    },
 }
 
 fn main() -> ExitCode {
@@ -98,6 +115,17 @@ fn main() -> ExitCode {
             overwrite,
             scale,
         }),
+        Command::Actors {
+            input,
+            output,
+            overwrite,
+            scale,
+        } => actors::run(&actors::Options {
+            input,
+            output,
+            overwrite,
+            scale,
+        }),
     };
     match result {
         Ok(report) => {
@@ -123,6 +151,14 @@ fn main() -> ExitCode {
 mod tests {
     use super::*;
     use clap::CommandFactory;
+
+    #[test]
+    fn actors_takes_a_scale() {
+        let cli = Cli::try_parse_from(["migrate", "actors", "in", "-o", "out", "--scale", "0.02"])
+            .unwrap();
+        assert!(matches!(cli.command, Command::Actors { scale, .. } if scale == 0.02));
+        assert!(Cli::try_parse_from(["migrate", "actors", "in"]).is_err());
+    }
 
     #[test]
     fn cli_definition_is_valid() {

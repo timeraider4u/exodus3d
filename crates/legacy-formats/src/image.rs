@@ -96,18 +96,18 @@ pub(crate) fn expand_bits(value: u32, bits: u32) -> u8 {
     u8::try_from(out).unwrap_or(u8::MAX)
 }
 
+/// Spec 1: bytes without a declared code page are read as Windows-1252.
+/// 0x80–0x9F differ from Latin-1; the five unassigned bytes become U+FFFD.
+const HIGH: [char; 32] = [
+    '\u{20AC}', '\u{FFFD}', '\u{201A}', '\u{0192}', '\u{201E}', '\u{2026}', '\u{2020}', '\u{2021}',
+    '\u{02C6}', '\u{2030}', '\u{0160}', '\u{2039}', '\u{0152}', '\u{FFFD}', '\u{017D}', '\u{FFFD}',
+    '\u{FFFD}', '\u{2018}', '\u{2019}', '\u{201C}', '\u{201D}', '\u{2022}', '\u{2013}', '\u{2014}',
+    '\u{02DC}', '\u{2122}', '\u{0161}', '\u{203A}', '\u{0153}', '\u{FFFD}', '\u{017E}', '\u{0178}',
+];
+
 /// Decodes Windows-1252 text, as spec 1 asks for text in binary files.
 #[must_use]
 pub fn decode_windows_1252(bytes: &[u8]) -> String {
-    // Spec 1: bytes without a declared code page, read as Windows-1252.
-    // 0x80-0x9F differ from Latin-1; the five unassigned bytes become U+FFFD.
-    const HIGH: [char; 32] = [
-        '\u{20AC}', '\u{FFFD}', '\u{201A}', '\u{0192}', '\u{201E}', '\u{2026}', '\u{2020}',
-        '\u{2021}', '\u{02C6}', '\u{2030}', '\u{0160}', '\u{2039}', '\u{0152}', '\u{FFFD}',
-        '\u{017D}', '\u{FFFD}', '\u{FFFD}', '\u{2018}', '\u{2019}', '\u{201C}', '\u{201D}',
-        '\u{2022}', '\u{2013}', '\u{2014}', '\u{02DC}', '\u{2122}', '\u{0161}', '\u{203A}',
-        '\u{0153}', '\u{FFFD}', '\u{017E}', '\u{0178}',
-    ];
     bytes
         .iter()
         .map(|&b| match b {
@@ -118,6 +118,18 @@ pub fn decode_windows_1252(bytes: &[u8]) -> String {
             _ => char::from(b),
         })
         .collect()
+}
+
+/// The Windows-1252 byte of `c`, the reverse of [`decode_windows_1252`].
+/// `None` for characters that code page lacks, and for U+FFFD, which
+/// stands for any of the five unassigned bytes.
+pub(crate) fn encode_windows_1252(c: char) -> Option<u8> {
+    if let Some(i) = HIGH.iter().position(|&h| h == c && h != '\u{FFFD}') {
+        return u8::try_from(i).ok().and_then(|i| i.checked_add(0x80));
+    }
+    u8::try_from(u32::from(c))
+        .ok()
+        .filter(|b| !(0x80..=0x9F).contains(b))
 }
 
 #[cfg(test)]
@@ -137,6 +149,13 @@ mod tests {
     #[test]
     fn windows_1252_high_range() {
         assert_eq!(decode_windows_1252(b"A\x80\xe4"), "A\u{20AC}\u{e4}");
+        for b in (0..=255u8).filter(|b| ![0x81, 0x8D, 0x8F, 0x90, 0x9D].contains(b)) {
+            let text = decode_windows_1252(&[b]);
+            let c = text.chars().next().unwrap();
+            assert_eq!(encode_windows_1252(c), Some(b));
+        }
+        assert_eq!(encode_windows_1252('\u{FFFD}'), None);
+        assert_eq!(encode_windows_1252('\u{0101}'), None);
     }
 
     #[test]

@@ -1,18 +1,15 @@
 //! `migrate levels` run as a program on a level the writers make.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
 use gltf_json as json;
 use legacy_formats::writers;
 
-fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("migrate-levels-{}-{name}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    dir
-}
+mod common;
+
+use common::scratch;
 
 /// The JSON chunk of a `.glb` file, and the length of its binary chunk.
 fn read_glb(path: &Path) -> (json::Root, usize) {

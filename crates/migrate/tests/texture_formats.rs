@@ -5,15 +5,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use legacy_formats::writers::{self, Member, NativeBitmap};
+mod common;
 
-/// A fresh folder with an `in` folder inside it.
-fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("migrate-formats-{}-{name}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(dir.join("in")).unwrap();
-    dir
-}
+use common::{png_size, scratch};
+use legacy_formats::writers::{self, Member, NativeBitmap};
 
 /// Runs `migrate textures <input> -o <root>/out <extra>` and returns
 /// success and the report.
@@ -30,10 +25,11 @@ fn migrate(input: &Path, root: &Path, extra: &[&str]) -> (bool, String) {
     (result.status.success(), report)
 }
 
-fn png_size(path: &Path) -> (u32, u32) {
-    let decoder = png::Decoder::new(std::io::BufReader::new(fs::File::open(path).unwrap()));
-    let reader = decoder.read_info().unwrap();
-    (reader.info().width, reader.info().height)
+/// A scratch folder with an empty `in` folder.
+fn scratch_with_input(name: &str) -> PathBuf {
+    let root = scratch(name);
+    fs::create_dir_all(root.join("in")).unwrap();
+    root
 }
 
 fn grey_palette() -> [[u8; 3]; 256] {
@@ -42,7 +38,7 @@ fn grey_palette() -> [[u8; 3]; 256] {
 
 #[test]
 fn editor_files_convert() {
-    let root = scratch("editor");
+    let root = scratch_with_input("editor");
     let input = root.join("in");
     let palette = grey_palette();
     let red = [[255, 0, 0]];
@@ -86,7 +82,7 @@ fn editor_files_convert() {
 
 #[test]
 fn damaged_editor_files_fail_one_by_one() {
-    let root = scratch("damaged-editor");
+    let root = scratch_with_input("damaged-editor");
     let input = root.join("in");
     let palette = grey_palette();
     let mut eegc = writers::eegc(&[("brick", 2, 2, &[[1, 2, 3]], &[0; 4])]);
@@ -124,7 +120,7 @@ fn damaged_editor_files_fail_one_by_one() {
 
 #[test]
 fn native_bitmaps_and_other_containers() {
-    let root = scratch("native");
+    let root = scratch_with_input("native");
     let input = root.join("in");
     let bitmap = writers::native_bitmap(&NativeBitmap {
         width: 2,
@@ -168,7 +164,7 @@ fn native_bitmaps_and_other_containers() {
 
 #[test]
 fn alpha_mask_problems_are_reported() {
-    let root = scratch("masks");
+    let root = scratch_with_input("masks");
     let input = root.join("in");
     let colour = writers::bmp(2, 2, 24, &[], &[50; 12], false);
     // Different size: the mask is not applied and converts on its own.

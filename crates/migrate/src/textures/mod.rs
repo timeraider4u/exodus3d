@@ -89,43 +89,30 @@ impl Converter<'_> {
             .unwrap_or_default();
         let target_dir = self.output.target_dir(file);
         let stem = stem(file);
+        // Each texture of a collection goes into a folder named after it.
+        let collection = target_dir.join(safe_name(&stem));
         let kind = FileKind::detect(&data);
         match (kind, extension.as_str()) {
-            (Some(FileKind::Container), "txl") => self.library(&source, &data, &target_dir.join(safe_name(&stem))),
+            (Some(FileKind::Container), "txl") => self.library(&source, &data, &collection),
             (Some(FileKind::Container), _) => self.not_texture(
                 &source,
                 explicit,
-                "a container that is not a texture library (.txl); actors are converted in milestone 4",
+                "a container that is not a texture library (.txl); \
+                 actors are converted in milestone 4",
             ),
+            (Some(FileKind::EegcLibrary), _) => self.eegc(&source, &data, &collection),
+            (Some(FileKind::Wad2), _) => self.wad2(&source, &data, &collection),
+            (Some(FileKind::Bmp), _) => self.bmp(source, &data, mask, &target_dir, &stem),
             (Some(FileKind::NativeBitmap), _) => {
-                let result = Bitmap::parse(&data)
-                    .map_err(|e| e.to_string())
-                    .and_then(|b| b.to_rgba(Format18::AsSpecified).map_err(|e| e.to_string()));
+                let result = native_bitmap(&data);
                 self.write_one(source, Format::NativeBitmap, result, &target_dir, &stem);
             }
-            (Some(FileKind::Bmp), _) => self.bmp(source, &data, mask, &target_dir, &stem),
-            (Some(FileKind::EegcLibrary), _) => self.eegc(&source, &data, &target_dir.join(safe_name(&stem))),
-            (Some(FileKind::Wad2), _) => self.wad2(&source, &data, &target_dir.join(safe_name(&stem))),
             (None, "gfx") => {
-                let result = Gfx::parse(&data)
-                    .and_then(|g| {
-                        let mut notes = DecodeNotes::default();
-                        if g.trailing_bytes > 0 {
-                            notes.warnings.push(format!("{} bytes after the image are ignored", g.trailing_bytes));
-                        }
-                        g.to_rgba().map(|img| (img, notes))
-                    })
-                    .map_err(|e| e.to_string());
+                let result = gfx(&data);
                 self.write_one(source, Format::Gfx, result, &target_dir, &stem);
             }
             (None, "pal") => {
-                let result = parse_palette(&data).and_then(|p| palette_swatch(&p)).map_err(|e| e.to_string()).map(|img| {
-                    let notes = DecodeNotes {
-                        warnings: Vec::new(),
-                        dropped: vec!["written as a 16 × 16 grid of swatches; entry 0 at the top left".to_owned()],
-                    };
-                    (img, notes)
-                });
+                let result = palette(&data);
                 self.write_one(source, Format::Palette, result, &target_dir, &stem);
             }
             _ => self.not_texture(&source, explicit, "not a texture file"),
@@ -150,7 +137,7 @@ impl Converter<'_> {
         &mut self,
         source: String,
         format: Format,
-        result: Result<(RgbaImage, DecodeNotes), String>,
+        result: Decoded,
         dir: &Path,
         name: &str,
     ) -> Option<PathBuf> {
@@ -180,4 +167,40 @@ impl Converter<'_> {
             }
         }
     }
+}
+
+/// An image with what decoding it left out, or why it failed.
+type Decoded = Result<(RgbaImage, DecodeNotes), String>;
+
+/// A native bitmap file (spec 3.2).
+fn native_bitmap(data: &[u8]) -> Decoded {
+    Bitmap::parse(data)
+        .and_then(|b| b.to_rgba(Format18::AsSpecified))
+        .map_err(|e| e.to_string())
+}
+
+/// A `.gfx` editor image (spec 7.8).
+fn gfx(data: &[u8]) -> Decoded {
+    let g = Gfx::parse(data).map_err(|e| e.to_string())?;
+    let mut notes = DecodeNotes::default();
+    if g.trailing_bytes > 0 {
+        notes.warnings.push(format!(
+            "{} bytes after the image are ignored",
+            g.trailing_bytes
+        ));
+    }
+    let image = g.to_rgba().map_err(|e| e.to_string())?;
+    Ok((image, notes))
+}
+
+/// A palette file (spec 7.8), drawn as swatches.
+fn palette(data: &[u8]) -> Decoded {
+    let image = parse_palette(data)
+        .and_then(|p| palette_swatch(&p))
+        .map_err(|e| e.to_string())?;
+    let notes = DecodeNotes {
+        warnings: Vec::new(),
+        dropped: vec!["written as a 16 × 16 grid of swatches; entry 0 at the top left".to_owned()],
+    };
+    Ok((image, notes))
 }

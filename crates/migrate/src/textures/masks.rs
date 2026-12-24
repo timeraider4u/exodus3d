@@ -8,7 +8,7 @@ use legacy_formats::bmp::Bmp;
 use legacy_formats::{DecodeNotes, RgbaImage};
 
 use super::Converter;
-use crate::input::read_limited;
+use crate::input::{has_extension, read_limited};
 use crate::report::{Format, Item};
 
 impl Converter<'_> {
@@ -61,7 +61,10 @@ impl Converter<'_> {
         }
         let not_grey = apply_grey_mask(&mut image, &mask_bmp.image);
         if not_grey > 0 {
-            notes.warnings.push(format!("alpha mask {mask_source} is not grey in {not_grey} pixels; their brightness is used"));
+            notes.warnings.push(format!(
+                "alpha mask {mask_source} is not grey in {not_grey} pixels; \
+                 their brightness is used"
+            ));
         }
         notes.extend(with_trailing(mask_notes, mask_bmp.trailing_bytes));
         notes
@@ -125,9 +128,7 @@ fn apply_grey_mask(image: &mut RgbaImage, mask: &RgbaImage) -> usize {
 pub(super) fn find_mask_pairs(files: &[PathBuf]) -> HashMap<PathBuf, PathBuf> {
     let mut by_folder: BTreeMap<&Path, HashMap<String, &PathBuf>> = BTreeMap::new();
     for file in files {
-        let is_bmp = file
-            .extension()
-            .is_some_and(|e| e.eq_ignore_ascii_case("bmp"));
+        let is_bmp = has_extension(file, "bmp");
         if let (true, Some(folder), Some(stem)) = (is_bmp, file.parent(), file.file_stem()) {
             by_folder
                 .entry(folder)

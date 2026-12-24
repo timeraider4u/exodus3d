@@ -75,6 +75,8 @@ ecb107476bcc693113ed10094e1f0c60d5ea5e8dea4cec9b46e117f50f44f7ca  FORMAT_SPEC.md
 - From the hand-off folder: `PROVENANCE.md` (leak check section) and
   `ENGINE_REQUIREMENTS.md` section 10. The sample files were checksummed but
   not opened.
+- From `docs/spec/`: `METRICS.md` in full, for the old figures in
+  `docs/METRICS.md` (milestone 1).
 - `docs/BRIEF.md`.
 
 ## Web use

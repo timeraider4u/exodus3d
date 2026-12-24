@@ -17,13 +17,13 @@ Genesis3D code: see [Clean-room rewrite](#clean-room-rewrite).
 
 ## Status
 
-Early work. Milestones 1 to 3 of 8 are in place: the workspace, and the conversion of old
-textures to PNG and of compiled levels to glTF. Nothing can be played yet. The plan is in [`docs/BRIEF.md`](docs/BRIEF.md).
+Early work. Milestones 1 to 4 of 8 are in place: the workspace, and the conversion of old
+textures to PNG, and of compiled levels and actors to glTF. Nothing can be played yet. The plan is in [`docs/BRIEF.md`](docs/BRIEF.md).
 
 | Part | What it does | State |
 |---|---|---|
-| `crates/legacy-formats` | Reads old game files into plain Rust data | Textures, compiled levels, motions |
-| `crates/migrate` | Command-line converter from old files to the new formats | `migrate textures`, `migrate levels` |
+| `crates/legacy-formats` | Reads old game files into plain Rust data | Textures, compiled levels, actors, motions |
+| `crates/migrate` | Command-line converter from old files to the new formats | `migrate textures`, `migrate levels`, `migrate actors` |
 | `crates/assets` | The one asynchronous interface for loading assets, from disk, the web or memory | Usable |
 
 The engine crates (`scene`, `render`, `physics`, `audio`, `runtime`, `brush`), the editor and the
@@ -60,6 +60,18 @@ Each level becomes one `.glb` with its geometry and textures, its lights as `KHR
 point lights, every entity as a node with its key/value pairs in `extras`, and the motions of doors
 and lifts as animations. One old unit becomes one centimetre (`--scale` changes this). The baked
 lightmaps are not carried over: the new engine rebuilds lighting from the lights.
+
+To convert actors (`.act`, animated characters and items) to `.glb`:
+
+```sh
+cargo run --release -p migrate -- actors path/to/actors -o converted
+```
+
+Each actor becomes one `.glb` with a skeleton (one node per bone), the body as a skinned mesh with
+its textures, and every motion as a named animation. Motion curves are sampled at 30 frames per
+second, so Blender and other tools play them as spec 5.10 describes. Actors keep the
+coordinates of their files, in which characters stand along +Z (see `docs/SPEC_QUESTIONS.md`
+Q-002).
 
 To run every check that continuous integration runs:
 

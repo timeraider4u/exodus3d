@@ -21,4 +21,20 @@ two keys before the end.
   before the last) comes before key 0, at a distance equal to the gap
   between the last two keys, and key 1 comes after the last key; the first
   and last keys are taken to be the same point of the loop.
-  (`crates/migrate/src/levels.rs`, `hermite_tangents`.)
+  (`crates/migrate/src/animation.rs`, `hermite_tangents`.)
+
+## Q-002: Which way is up for an actor, and at what size is it drawn? (spec 5.8, ENGINE_REQUIREMENTS 6.1)
+
+Spec 5.8 says a root bone's parent transform "is the actor's placement in
+the world", but nothing says how the game places an actor: which body axis
+points up, and whether the body is scaled. Levels use Y as up (spec 4).
+
+- Samples: posed by its own motions, the character `dema.act` stands along
+  **+Z**: feet near Z = 0, head at Z ≈ 58, so about 60 units tall, while
+  characters in the levels are 170 units tall (spec 4.1). No sample file
+  (levels, `.ini`, `.cfg`) gives an actor a rotation or scale.
+- Until answered: `migrate actors` writes the body in the file's own
+  coordinates, scaled like levels (1 unit = 1 cm), with no turn or scale
+  added. In a Y-up viewer such as Blender the character lies along the
+  ground. If the answer is "Z up" or a fixed scale, a node above the
+  skeleton can carry it without changing the bones.

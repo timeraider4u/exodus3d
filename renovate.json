@@ -26,6 +26,12 @@
       "automerge": false
     },
     {
+      "description": "The CI runner stays on the Ubuntu release that Linux Mint is based on (Linux Mint 22.x: Ubuntu 24.04). Raise it by hand together with a new Linux Mint base.",
+      "matchManagers": ["github-actions"],
+      "matchDepNames": ["ubuntu"],
+      "enabled": false
+    },
+    {
       "description": "The wasm-bindgen family is released together and must match, so it comes in one pull request.",
       "matchManagers": ["cargo"],
       "matchPackageNames": ["wasm-bindgen", "wasm-bindgen-futures", "js-sys", "web-sys"],

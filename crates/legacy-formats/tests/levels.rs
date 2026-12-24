@@ -18,6 +18,11 @@ fn reads_a_small_level() {
     assert_eq!(floor.lightmap.unwrap().width, 5);
     assert!(level.faces[1].lightmap.is_none());
     assert_eq!(level.face_vertices(floor).unwrap()[1], [64.0, 0.0, -64.0]);
+    assert_eq!(level.face_colors(floor).unwrap(), &[[255.0; 3]; 4]);
+    let mut beyond = floor.clone();
+    beyond.vertices = (6, 4);
+    assert_eq!(level.face_colors(&beyond), None);
+    assert_eq!(level.face_vertices(&beyond), None);
     assert_eq!(level.surfaces[1].flags, surface::TRANSPARENT);
     assert_eq!(level.textures[0].name, "floor");
     assert_eq!(level.entities.len(), 5);

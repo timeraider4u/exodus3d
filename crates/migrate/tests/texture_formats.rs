@@ -213,3 +213,96 @@ fn alpha_mask_problems_are_reported() {
     assert!(!report.contains("alpha mask"), "{report}");
     let _ = fs::remove_dir_all(root);
 }
+
+#[test]
+fn collection_details_are_reported() {
+    let root = scratch_with_input("collections");
+    let input = root.join("in");
+    let palette = grey_palette();
+    let mut eegc = writers::eegc(&[("brick", 2, 2, &[[1, 2, 3]], &[0; 4])]);
+    eegc.extend([0; 6]);
+    fs::write(input.join("old.lib"), eegc).unwrap();
+    // The last directory entry's type byte, 20 bytes from the end, is set
+    // to 0x42, which is neither a texture nor a palette.
+    let mut wad = writers::wad2(&palette, &[("odd", 8, 8, &[1; 64])]);
+    let at = wad.len() - 20;
+    wad[at] = 0x42;
+    fs::write(input.join("set.wad"), wad).unwrap();
+    // Two library entries whose names differ only in case.
+    let bitmap = writers::native_bitmap(&NativeBitmap {
+        width: 1,
+        height: 1,
+        format: 2,
+        pixels: &[9],
+        palette: None,
+        color_key: None,
+        alpha: None,
+    });
+    let members = [
+        Member {
+            name: "Wall",
+            data: &bitmap,
+        },
+        Member {
+            name: "WALL",
+            data: &bitmap,
+        },
+    ];
+    fs::write(input.join("lib.txl"), writers::container(&members, None)).unwrap();
+
+    let (ok, report) = migrate(&input, &root, &[]);
+    assert!(!ok);
+    for line in [
+        "6 bytes after the library are ignored",
+        "FAIL set.wad:odd: entry type 0x42 is neither a texture nor a palette",
+        "was already used; written as \"",
+    ] {
+        assert!(report.contains(line), "{line} missing:\n{report}");
+    }
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn write_and_read_failures_are_reported() {
+    let root = scratch_with_input("write-failures");
+    let input = root.join("in");
+    let mut colour = writers::bmp(2, 2, 24, &[], &[50; 12], false);
+    colour.extend([0; 3]);
+    fs::write(input.join("a.bmp"), &colour).unwrap();
+    fs::write(input.join("A_a.bmp"), &colour).unwrap();
+    // a.png is already there, so the colour image cannot be written.
+    fs::create_dir_all(root.join("out")).unwrap();
+    fs::write(root.join("out/a.png"), b"keep").unwrap();
+
+    let (ok, report) = migrate(&input, &root, &[]);
+    assert!(!ok);
+    assert!(report.contains("FAIL a.bmp:"), "{report}");
+    assert!(
+        report.contains("FAIL A_a.bmp: its colour image could not be written"),
+        "{report}"
+    );
+    assert_eq!(fs::read(root.join("out/a.png")).unwrap(), b"keep");
+
+    let (ok, report) = migrate(&input, &root, &["--overwrite"]);
+    assert!(ok, "{report}");
+    assert!(report.contains("3 bytes after the pixel data"), "{report}");
+    let _ = fs::remove_dir_all(root);
+}
+
+#[cfg(unix)]
+#[test]
+fn unreadable_files_fail() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = scratch_with_input("unreadable");
+    let file = root.join("in/locked.bmp");
+    fs::write(&file, writers::bmp(1, 1, 24, &[], &[0; 3], false)).unwrap();
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o000)).unwrap();
+    // Someone allowed to read every file (root) would read this one too.
+    if fs::read(&file).is_err() {
+        let (ok, report) = migrate(&root.join("in"), &root, &[]);
+        assert!(!ok);
+        assert!(report.contains("FAIL locked.bmp: cannot read"), "{report}");
+    }
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).unwrap();
+    let _ = fs::remove_dir_all(root);
+}

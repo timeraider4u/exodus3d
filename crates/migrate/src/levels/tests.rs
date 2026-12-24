@@ -192,3 +192,28 @@ fn files_that_are_not_levels_are_refused() {
     assert!(warnings(&notes).contains("3 bytes after the end chunk"));
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn faces_without_area_take_their_plane_normal() {
+    let mut level = level_with(None);
+    // The door's four vertices on one line: no Newell normal. Its plane is
+    // +Z, flipped.
+    for (i, v) in level.vertices[4..8].iter_mut().enumerate() {
+        *v = [i as f32, 0.0, 32.0];
+    }
+    level.faces[1].flipped = true;
+    let (json, _) = write(&level);
+    let door = json["nodes"][1]["mesh"].as_u64().unwrap() as usize;
+    let normals = json["meshes"][door]["primitives"][0]["attributes"]["NORMAL"]
+        .as_u64()
+        .unwrap() as usize;
+    assert_eq!(json["accessors"][normals]["count"], 4);
+    let mut notes = DecodeNotes::default();
+    let glb = write_level(&level, 0.01, &mut notes).unwrap();
+    // The normal data is three floats per vertex: the plane's +Z negated.
+    let minus_z: Vec<u8> = [-0.0f32, -0.0, -1.0]
+        .iter()
+        .flat_map(|v| v.to_le_bytes())
+        .collect();
+    assert!(glb.windows(12).any(|w| w == minus_z.as_slice()));
+}

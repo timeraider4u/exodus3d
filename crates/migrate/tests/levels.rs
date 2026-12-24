@@ -121,5 +121,46 @@ fn other_files_are_refused_or_left_alone() {
         .output()
         .unwrap();
     assert!(!bad_scale.status.success());
+
+    // A single file that is not a level is a failure, not left alone.
+    let single = Command::new(env!("CARGO_BIN_EXE_migrate"))
+        .arg("levels")
+        .arg(input.join("notes.txt"))
+        .arg("-o")
+        .arg(root.join("out3"))
+        .output()
+        .unwrap();
+    let report = String::from_utf8_lossy(&single.stdout);
+    assert!(!single.status.success());
+    assert!(
+        report.contains("FAIL notes.txt: not a compiled level (.bsp)"),
+        "{report}"
+    );
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn existing_files_are_kept() {
+    let root = scratch("existing");
+    let input = root.join("in");
+    fs::create_dir_all(&input).unwrap();
+    fs::write(input.join("small.bsp"), writers::level(None)).unwrap();
+    let run = || {
+        Command::new(env!("CARGO_BIN_EXE_migrate"))
+            .arg("levels")
+            .arg(&input)
+            .arg("-o")
+            .arg(root.join("out"))
+            .output()
+            .unwrap()
+    };
+    assert!(run().status.success());
+    let again = run();
+    let report = String::from_utf8_lossy(&again.stdout);
+    assert!(!again.status.success());
+    assert!(
+        report.contains("already exists; use --overwrite"),
+        "{report}"
+    );
     let _ = fs::remove_dir_all(root);
 }

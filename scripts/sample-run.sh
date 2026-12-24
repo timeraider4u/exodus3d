@@ -23,5 +23,8 @@ status=0
 target/release/migrate textures "$samples" -o "$out/textures" >"$out/textures-report.txt" || status=$?
 sed -n '/^| Format/,$p' "$out/textures-report.txt"
 echo
-echo "Full report: $out/textures-report.txt"
+echo "== levels: $samples -> $out/levels"
+target/release/migrate levels "$samples" -o "$out/levels" >"$out/levels-report.txt" || status=$?
+sed -n '/^| Format/,/^$/p' "$out/levels-report.txt"
+echo "Full reports: $out/textures-report.txt, $out/levels-report.txt"
 exit "$status"

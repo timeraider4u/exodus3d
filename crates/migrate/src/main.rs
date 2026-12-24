@@ -3,7 +3,10 @@
 //! Each subcommand reads one kind of old file and writes the new format. The
 //! original files are only read, never changed.
 
+mod glb;
+mod input;
 mod levels;
+mod math;
 mod output;
 mod report;
 mod textures;
@@ -109,7 +112,7 @@ fn main() -> ExitCode {
                 ExitCode::SUCCESS
             }
         }
-        Err(textures::RunError(message)) => {
+        Err(input::RunError(message)) => {
             eprintln!("migrate: {message}");
             ExitCode::FAILURE
         }

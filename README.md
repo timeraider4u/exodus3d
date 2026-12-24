@@ -76,6 +76,7 @@ scripts/ci.sh
 - `unsafe` code is not allowed.
 - Old game files are untrusted input. Parsers check every length and offset and never panic.
 - Original game files are never committed. Tests use small files the project generates itself.
+- A Rust file should have at most 400 lines of code, not counting blank lines and comments. This is a convention, not a hard limit: `scripts/check-file-size.sh` (part of `scripts/ci.sh`) lists the files over it but does not fail.
 
 ## Clean-room rewrite
 

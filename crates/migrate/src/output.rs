@@ -1,12 +1,10 @@
-//! Writing PNG files below the output folder, without touching the input.
+//! Writing files below the output folder, without touching the input.
 
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 use legacy_formats::RgbaImage;
-
-use crate::textures::safe_name;
 
 /// Why a file could not be written.
 #[derive(Debug)]
@@ -202,5 +200,81 @@ fn absolute_path(path: &Path) -> Result<PathBuf, String> {
             }
             _ => return Err(format!("cannot resolve {}", path.display())),
         }
+    }
+}
+
+/// A file name made from untrusted text: ASCII letters, digits, `.`, `_` and
+/// `-` are kept, anything else becomes `_`. Folder separators in library
+/// names (`/`) are kept as separate, cleaned path parts.
+pub(crate) fn safe_name(name: &str) -> String {
+    name.split('/')
+        .map(|part| {
+            let cleaned: String = part
+                .chars()
+                .map(|c| {
+                    if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') {
+                        c
+                    } else {
+                        '_'
+                    }
+                })
+                .collect();
+            match cleaned.trim_matches('.') {
+                "" => "_".to_owned(),
+                _ => cleaned,
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_cannot_escape_the_output_folder() {
+        assert_eq!(safe_name("Wall1"), "Wall1");
+        assert_eq!(safe_name("../../etc/passwd"), "_/_/etc/passwd");
+        assert_eq!(safe_name(".."), "_");
+        assert_eq!(safe_name("a b:c*?"), "a_b_c__");
+        assert_eq!(safe_name(""), "_");
+        assert_eq!(safe_name("ümlaut"), "_mlaut");
+    }
+
+    #[test]
+    fn names_differing_only_in_case_get_a_number() {
+        let base = std::env::temp_dir().join(format!("migrate-output-{}", std::process::id()));
+        let input = base.join("in");
+        fs::create_dir_all(input.join("Sub Dir")).unwrap();
+        let mut output = Output::new(&base.join("out"), &input, Some(&input), false).unwrap();
+        let dir = output.target_dir(&input.join("Sub Dir/file.bsp"));
+        assert!(dir.ends_with("out/Sub_Dir"), "{}", dir.display());
+        let first = output.write_file(&dir, "Wall", "png", b"1").unwrap();
+        assert_eq!(first.renamed_from, None);
+        let second = output.write_file(&dir, "WALL", "png", b"2").unwrap();
+        assert_eq!(second.renamed_from.as_deref(), Some("WALL.png"));
+        assert_eq!(second.file_name(), "WALL-2.png");
+        assert_eq!(fs::read(&second.path).unwrap(), b"2");
+        // A later run without --overwrite keeps what is there.
+        let mut again = Output::new(&base.join("out"), &input, None, false).unwrap();
+        let err = again.write_file(&dir, "Wall", "png", b"3").unwrap_err();
+        assert!(err.0.contains("use --overwrite"), "{}", err.0);
+        assert!(!dir.join("Wall.png.partial").exists());
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn png_files_keep_alpha_only_when_needed() {
+        let decode = |bytes: Vec<u8>| {
+            let reader = png::Decoder::new(std::io::Cursor::new(bytes))
+                .read_info()
+                .unwrap();
+            reader.info().color_type
+        };
+        let opaque = RgbaImage::from_pixels(1, 1, vec![1, 2, 3, 255]).unwrap();
+        let clear = RgbaImage::from_pixels(1, 1, vec![1, 2, 3, 0]).unwrap();
+        assert_eq!(decode(encode_png(&opaque).unwrap()), png::ColorType::Rgb);
+        assert_eq!(decode(encode_png(&clear).unwrap()), png::ColorType::Rgba);
     }
 }

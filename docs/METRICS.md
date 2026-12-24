@@ -1,6 +1,7 @@
 # Metrics
 
-Status: after milestone 3 (compiled levels). Measured 2026-12-24 at commit `2dd1a25`.
+Status: after milestone 3 (compiled levels) and a round of tests and refactoring. Measured
+2026-12-24 at commit `6b992f3`.
 
 The figures for the original Genesis3D 1.x code come from session 1's
 [`spec/METRICS.md`](spec/METRICS.md). Line counts show size, not quality. The new engine relies on
@@ -27,15 +28,15 @@ renderer, editor or game yet.
 
 | Part | `.rs` files | Code | Comment | Blank |
 |---|---|---|---|---|
-| `assets` | 8 | 294 | 53 | 46 |
-| `legacy-formats` | 16 | 4 273 | 593 | 283 |
-| `migrate` | 7 | 2 329 | 185 | 149 |
-| **All Rust in `crates/`** | **31** | **6 896** | **831** | **478** |
+| `assets` | 8 | 326 | 54 | 48 |
+| `legacy-formats` | 25 | 4 698 | 642 | 345 |
+| `migrate` | 18 | 2 978 | 258 | 240 |
+| **All Rust in `crates/`** | **51** | **8 002** | **954** | **633** |
 
 | Group | `.rs` files | Code | Comment | Blank |
 |---|---|---|---|---|
-| Engine | 8 | 294 | 53 | 46 |
-| Migration tools | 23 | 6 602 | 778 | 432 |
+| Engine | 8 | 326 | 54 | 48 |
+| Migration tools | 43 | 7 676 | 900 | 585 |
 | Editor | — | — | — | — |
 | Other tools | — | — | — | — |
 | Example game | — | — | — | — |
@@ -45,24 +46,28 @@ The migration tools' figures include their tests and the test-only file writers.
 
 ## 3. Tests
 
-- **Test functions:** 57, plus 6 fuzz targets.
-- **Separate test files** (`tests/` folders): 6 files, with 872 code, 47 comment and 60 blank lines.
-- **Inline test modules** (`#[cfg(test)]`) are in 8 source files. cloc cannot separate their lines,
+- **Test functions:** 98, plus 6 fuzz targets.
+- **Separate test files** (`tests/` folders): 9 files, with 1 196 code, 69 comment and 92 blank lines.
+- **Inline test modules** (`#[cfg(test)]`) are in 16 source files. cloc cannot separate their lines,
   so they are counted as code in section 2.
 - **Fuzzing** (2026-12-24, 5 minutes per target, local): about 202 million inputs over the 6
-  targets, no crash. The motion target found a slow, quadratic case, which is fixed.
+  targets, no crash. The motion target found a slow, quadratic case, which is fixed. After the
+  refactoring, the level and motion targets ran 1 minute each again (13 million and 2 million
+  inputs), no crash.
+- **Line coverage** (`cargo llvm-cov`, all tests): 96.7%, up from 89.6% at `2dd1a25`. What is
+  left is mostly checks that cannot fail, kept because the parsers may not panic.
 
 ## 4. All files
 
 | Language | Files | Code | Comment | Blank | What it is |
 |---|---|---|---|---|---|
-| Rust | 37 | 6 967 | 837 | 490 | Section 2, plus the fuzz targets |
-| Markdown | 11 | 2 678 | 0 | 801 | Documentation, including the 5 session 1 documents in `docs/spec/` |
-| Bourne Shell | 5 | 207 | 25 | 32 | `scripts/`: checks, metrics, fuzzing and the sample run |
+| Rust | 57 | 8 073 | 960 | 645 | Section 2, plus the fuzz targets |
+| Markdown | 11 | 2 693 | 0 | 804 | Documentation, including the 5 session 1 documents in `docs/spec/` |
+| Bourne Shell | 6 | 229 | 30 | 36 | `scripts/`: checks, metrics, fuzzing and the sample run |
 | TOML | 8 | 156 | 11 | 32 | Cargo manifests, formatter, lint, dependency and coverage settings |
 | YAML | 2 | 57 | 2 | 13 | CI workflow and Codecov settings |
 | JSON | 1 | 47 | 0 | 0 | Renovate settings |
-| **All** | **64** | **10 112** | **875** | **1 368** | |
+| **All** | **85** | **11 255** | **1 003** | **1 530** | |
 
 ## 5. Dependencies, unsafe code and program sizes
 
@@ -74,7 +79,7 @@ The migration tools' figures include their tests and the test-only file writers.
 | Packages built for Linux (`x86_64-unknown-linux-gnu`) | 37 |
 | Packages built for browsers (`wasm32-unknown-unknown`) | 51 |
 | Lines using `unsafe` in workspace code | 0 (forbidden in the workspace lints) |
-| `migrate` release program | 2 119 272 bytes |
+| `migrate` release program | 2 142 696 bytes |
 | Browser download | Not measured yet: there is no browser program before milestone 6 |
 
 All external dependencies are licensed MIT or Apache-2.0; `libfuzzer-sys` adds NCSA. `cargo deny`
@@ -119,18 +124,20 @@ listed in the report but is not a warning.
 - Dropped and listed in the report: 85 and 108 sky faces (the sky shows through them), the baked
   lightmaps of 5 391 and 5 258 faces (lighting is rebuilt from the lights), and the BSP tree,
   visibility and areas.
+- Re-run at `6b992f3`, after the refactoring: all 276 output files (PNG and `.glb`) are
+  byte-identical to those of `2dd1a25`.
 
 ## 7. Old and new side by side
 
 The old figures are from session 1, measured on 2026-12-23. "Once" counts identical files once.
 
-| Measure | Genesis3D 1.x | exodus3d at `2dd1a25` |
+| Measure | Genesis3D 1.x | exodus3d at `6b992f3` |
 |---|---|---|
 | Engine: files | 470 (all languages, once; holds two separately evolved engine branches) | 8 `.rs` |
-| Engine: code lines | 105 000–120 000 for one copy (**estimate**, C, C++ and headers) | 294 |
-| Engine: comment lines | 31 538 (C, C++ and headers, both branches, once) | 53 |
+| Engine: code lines | 105 000–120 000 for one copy (**estimate**, C, C++ and headers) | 326 |
+| Engine: comment lines | 31 538 (C, C++ and headers, both branches, once) | 54 |
 | Tools: code lines | 215 904 (editor, level compiler, actor and texture tools; C, C++ and headers, once) | 0: no editor or tools yet |
-| Migration tools: code lines | No counterpart | 6 602, of which about 1 600 are tests and test-file writers |
+| Migration tools: code lines | No counterpart | 7 676, of which about 2 750 are tests and test-file writers |
 | Sample game: code lines | 27 103 (GTest, C++ and headers) | 0: `examples/arena` comes in milestone 6 |
 | Languages | C, C++, headers, one assembler file, plus IDL, Windows resource scripts, HTML help and MSBuild project files | Rust, plus shell scripts, TOML, YAML, JSON and Markdown |
 | Dependencies | Bundled third-party code: DirectX 8.1 SDK headers, zziplib, FreeImage and others, 147 499 code lines (once) | External crates, not bundled: 9 direct, 59 in total; their lines are not counted |

@@ -63,3 +63,11 @@ impl fmt::Display for ParseError {
 }
 
 impl std::error::Error for ParseError {}
+
+/// A [`ParseError::Invalid`] at `offset`.
+pub(crate) fn invalid(offset: usize, reason: impl Into<String>) -> ParseError {
+    ParseError::Invalid {
+        offset,
+        reason: reason.into(),
+    }
+}

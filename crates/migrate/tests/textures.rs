@@ -1,31 +1,19 @@
 //! `migrate textures` run as a program on files the writers make.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output};
 
-use legacy_formats::writers::{self, Member, NativeBitmap};
+mod common;
 
-/// A fresh folder under the system's temporary folder.
-fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("migrate-test-{}-{name}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    dir
-}
+use common::{png_info, scratch};
+use legacy_formats::writers::{self, Member, NativeBitmap};
 
 fn migrate(args: &[&Path]) -> Output {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_migrate"));
     cmd.arg("textures");
     cmd.args(args);
     cmd.output().unwrap()
-}
-
-fn png_size(path: &Path) -> (u32, u32, png::ColorType) {
-    let decoder = png::Decoder::new(std::io::BufReader::new(fs::File::open(path).unwrap()));
-    let reader = decoder.read_info().unwrap();
-    let info = reader.info();
-    (info.width, info.height, info.color_type)
 }
 
 fn bitmap() -> Vec<u8> {
@@ -75,7 +63,7 @@ fn converts_a_folder_and_reports_each_image() {
     let report = String::from_utf8_lossy(&result.stdout);
     assert!(result.status.success(), "{report}");
     assert_eq!(
-        png_size(&out.join("lib/Wall1.png")),
+        png_info(&out.join("lib/Wall1.png")),
         (4, 4, png::ColorType::Rgb)
     );
     // A member name cannot leave the output folder.
@@ -113,7 +101,7 @@ fn alpha_masks_are_paired_by_name() {
     let result = migrate(&[&input, Path::new("-o"), &out]);
     assert!(result.status.success());
     assert_eq!(
-        png_size(&out.join("Fire.png")),
+        png_info(&out.join("Fire.png")),
         (2, 1, png::ColorType::Rgba)
     );
     assert!(!out.join("a_fire.png").exists());

@@ -192,6 +192,15 @@ pub fn parse_motion(text: &[u8]) -> ParseResult<Motion> {
     read_motion(&mut Lines::new(text))
 }
 
+/// Reads a text motion at the start of `text` and returns it with the
+/// number of bytes it took, for motions embedded in other text, such as a
+/// model's motion in an editable level (spec 6.8).
+pub fn parse_motion_prefix(text: &[u8]) -> ParseResult<(Motion, usize)> {
+    let mut lines = Lines::new(text);
+    let motion = read_motion(&mut lines)?;
+    Ok((motion, lines.offset()))
+}
+
 fn read_motion(lines: &mut Lines<'_>) -> ParseResult<Motion> {
     expect_signature(lines, "MOTN", 0xF0)?;
     let mut name = None;

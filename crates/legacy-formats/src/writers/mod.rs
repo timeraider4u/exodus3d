@@ -14,10 +14,12 @@
 )]
 
 mod actor;
+mod editable;
 mod editor;
 mod level;
 
 pub use actor::{actor, binary_motion, binary_path, body_container, geometry, string_list};
+pub use editable::editable;
 pub use editor::{EegcTexture, eegc, gfx, wad2};
 pub use level::level;
 

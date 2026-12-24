@@ -1,0 +1,45 @@
+[package]
+name = "legacy-formats-fuzz"
+description = "Fuzz targets for the old-format parsers. Needs nightly Rust and cargo-fuzz."
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4.13"
+legacy-formats = { path = "../crates/legacy-formats" }
+
+# Not part of the main workspace: it needs nightly Rust.
+[workspace]
+
+[[bin]]
+name = "texture_library"
+path = "fuzz_targets/texture_library.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "native_bitmap"
+path = "fuzz_targets/native_bitmap.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "bmp"
+path = "fuzz_targets/bmp.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "editor_files"
+path = "fuzz_targets/editor_files.rs"
+test = false
+doc = false
+bench = false

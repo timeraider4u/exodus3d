@@ -2,7 +2,6 @@
 
 use std::collections::HashSet;
 use std::fs;
-use std::io::BufWriter;
 use std::path::{Component, Path, PathBuf};
 
 use legacy_formats::RgbaImage;
@@ -94,13 +93,27 @@ impl Output {
         name: &str,
         image: &RgbaImage,
     ) -> Result<Written, OutputError> {
+        let bytes =
+            encode_png(image).map_err(|e| OutputError(format!("cannot encode {name}.png: {e}")))?;
+        self.write_file(dir, name, "png", &bytes)
+    }
+
+    /// Writes `bytes` as `<dir>/<name>.<extension>`, atomically. A name
+    /// already used in this run, ignoring case, gets a number added.
+    pub(crate) fn write_file(
+        &mut self,
+        dir: &Path,
+        name: &str,
+        extension: &str,
+        bytes: &[u8],
+    ) -> Result<Written, OutputError> {
         let base = safe_name(name);
         let mut renamed_from = None;
-        let mut path = dir.join(format!("{base}.png"));
+        let mut path = dir.join(format!("{base}.{extension}"));
         let mut n = 2u32;
         while self.used.contains(&key(&path)) {
-            renamed_from.get_or_insert_with(|| format!("{base}.png"));
-            path = dir.join(format!("{base}-{n}.png"));
+            renamed_from.get_or_insert_with(|| format!("{base}.{extension}"));
+            path = dir.join(format!("{base}-{n}.{extension}"));
             n = n.saturating_add(1);
         }
         if !self.overwrite && path.exists() {
@@ -113,7 +126,7 @@ impl Output {
             fs::create_dir_all(parent)
                 .map_err(|e| OutputError(format!("cannot create {}: {e}", parent.display())))?;
         }
-        write_atomically(&path, image)?;
+        write_atomically(&path, bytes)?;
         self.used.insert(key(&path));
         Ok(Written { path, renamed_from })
     }
@@ -124,25 +137,24 @@ fn key(path: &Path) -> String {
 }
 
 /// Writes to a temporary file next to `path` and renames it, so that a
-/// failed run leaves no half-written PNG.
-fn write_atomically(path: &Path, image: &RgbaImage) -> Result<(), OutputError> {
-    let temporary = path.with_extension("png.partial");
-    let result = encode_png(&temporary, image).and_then(|()| {
-        fs::rename(&temporary, path)
-            .map_err(|e| OutputError(format!("cannot write {}: {e}", path.display())))
-    });
+/// failed run leaves no half-written file.
+fn write_atomically(path: &Path, bytes: &[u8]) -> Result<(), OutputError> {
+    let mut temporary = path.as_os_str().to_owned();
+    temporary.push(".partial");
+    let temporary = PathBuf::from(temporary);
+    let result = fs::write(&temporary, bytes)
+        .and_then(|()| fs::rename(&temporary, path))
+        .map_err(|e| OutputError(format!("cannot write {}: {e}", path.display())));
     if result.is_err() {
         let _ = fs::remove_file(&temporary);
     }
     result
 }
 
-/// Writes RGB when every pixel is opaque, RGBA otherwise.
-fn encode_png(path: &Path, image: &RgbaImage) -> Result<(), OutputError> {
-    let fail =
-        |e: &dyn std::fmt::Display| OutputError(format!("cannot write {}: {e}", path.display()));
-    let file = fs::File::create(path).map_err(|e| fail(&e))?;
-    let mut encoder = png::Encoder::new(BufWriter::new(file), image.width(), image.height());
+/// A PNG file in memory: RGB when every pixel is opaque, RGBA otherwise.
+pub(crate) fn encode_png(image: &RgbaImage) -> Result<Vec<u8>, png::EncodingError> {
+    let mut out = Vec::new();
+    let mut encoder = png::Encoder::new(&mut out, image.width(), image.height());
     encoder.set_depth(png::BitDepth::Eight);
     let opaque = image.is_opaque();
     encoder.set_color(if opaque {
@@ -150,7 +162,7 @@ fn encode_png(path: &Path, image: &RgbaImage) -> Result<(), OutputError> {
     } else {
         png::ColorType::Rgba
     });
-    let mut writer = encoder.write_header().map_err(|e| fail(&e))?;
+    let mut writer = encoder.write_header()?;
     let data: Vec<u8> = if opaque {
         image
             .pixels()
@@ -162,8 +174,9 @@ fn encode_png(path: &Path, image: &RgbaImage) -> Result<(), OutputError> {
     } else {
         image.pixels().to_vec()
     };
-    writer.write_image_data(&data).map_err(|e| fail(&e))?;
-    writer.finish().map_err(|e| fail(&e))
+    writer.write_image_data(&data)?;
+    writer.finish()?;
+    Ok(out)
 }
 
 /// `path` made absolute, with symbolic links in its existing part resolved,

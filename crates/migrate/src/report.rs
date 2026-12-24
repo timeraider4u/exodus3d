@@ -23,6 +23,8 @@ pub(crate) enum Format {
     Gfx,
     /// A palette file (spec 7.8).
     Palette,
+    /// A compiled level (spec 4).
+    Level,
     /// A file that could not be classified or read.
     Unknown,
 }
@@ -37,6 +39,7 @@ impl Format {
             Self::Wad2Texture => "WAD2 textures",
             Self::Gfx => "editor images (.gfx)",
             Self::Palette => "palettes (.pal)",
+            Self::Level => "compiled levels (.bsp)",
             Self::Unknown => "unreadable files",
         }
     }
@@ -103,7 +106,7 @@ pub(crate) struct Counts {
 pub(crate) struct Report {
     /// Results in the order they happened.
     pub(crate) items: Vec<Item>,
-    /// Files that are not textures, which were left alone.
+    /// Files this command does not convert, which were left alone.
     pub(crate) skipped: Vec<String>,
 }
 
@@ -113,7 +116,7 @@ impl Report {
         self.items.push(item);
     }
 
-    /// Records a file that is not a texture.
+    /// Records a file this command does not convert.
     pub(crate) fn skip(&mut self, source: &str) {
         self.skipped.push(source.to_owned());
     }
@@ -199,7 +202,7 @@ impl Report {
             writeln!(out)?;
             writeln!(
                 out,
-                "Not texture files, left alone: {} ({})",
+                "Other files, left alone: {} ({})",
                 self.skipped.len(),
                 list.join(", ")
             )?;

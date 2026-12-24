@@ -36,3 +36,14 @@ Notes, newest last:
   `EEGC` rows flipped.
 - **Conclusion:** `EEGC` rows are stored **top to bottom**, like native
   bitmaps.
+
+## FN-003: moving models have no clusters, stored as first cluster −1
+
+Spec 4.15 gives a model's first cluster and cluster count but does not say
+what a model without clusters stores. In both sample levels every model
+other than the world stores first cluster −1 and cluster count 0 (16 of 16
+in `genvs.bsp`, 24 of 24 in `genvs2.bsp`); the world stores (0, 1510) and
+(0, 1449). Readers accept −1 with count 0 as "no clusters".
+
+Evidence: an observation script, written from spec 4.2 and 4.15, that reads
+the models chunk of both samples.

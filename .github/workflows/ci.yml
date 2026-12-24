@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
@@ -9,6 +10,7 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  RUST_TOOLCHAIN: 1.100.1
 
 jobs:
   checks:
@@ -19,12 +21,39 @@ jobs:
 
       - name: Install Rust
         run: |
-          rustup toolchain install 1.100.1 --profile minimal \
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal \
             --component rustfmt,clippy --target wasm32-unknown-unknown
-          rustup default 1.100.1
+          rustup default "$RUST_TOOLCHAIN"
 
       - name: Install cargo-deny
         run: cargo install --locked cargo-deny
 
       - name: Run all checks
         run: scripts/ci.sh
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component llvm-tools-preview
+          rustup default "$RUST_TOOLCHAIN"
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov
+
+      # Native code only: the browser-only sources are not built here.
+      - name: Measure test coverage
+        run: cargo llvm-cov --workspace --locked --lcov --output-path lcov.info
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v7
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: lcov.info
+          disable_search: true
+          fail_ci_if_error: true

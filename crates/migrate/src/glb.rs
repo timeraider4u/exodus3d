@@ -1,0 +1,195 @@
+//! Building glTF 2.0 binary files (`.glb`): the JSON document and one
+//! binary buffer, written as the container of the glTF 2.0 specification.
+
+use gltf_json as json;
+use json::validation::Checked::Valid;
+use json::validation::USize64;
+use serde_json::json as value;
+
+/// A glTF document being built, with its binary buffer.
+pub(crate) struct Glb {
+    /// The JSON document.
+    pub(crate) root: json::Root,
+    bin: Vec<u8>,
+}
+
+impl Glb {
+    /// An empty document whose asset names this tool.
+    pub(crate) fn new() -> Self {
+        let root = json::Root {
+            asset: json::Asset {
+                generator: Some(format!("exodus3d migrate {}", env!("CARGO_PKG_VERSION"))),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        Self {
+            root,
+            bin: Vec::new(),
+        }
+    }
+
+    /// Adds `bytes` to the binary chunk, 4-byte aligned.
+    pub(crate) fn view(
+        &mut self,
+        bytes: &[u8],
+        target: Option<json::buffer::Target>,
+    ) -> json::Index<json::buffer::View> {
+        while !self.bin.len().is_multiple_of(4) {
+            self.bin.push(0);
+        }
+        let offset = self.bin.len();
+        self.bin.extend_from_slice(bytes);
+        self.root.push(json::buffer::View {
+            buffer: json::Index::new(0),
+            byte_length: USize64::from(bytes.len()),
+            byte_offset: Some(USize64::from(offset)),
+            byte_stride: None,
+            name: None,
+            target: target.map(Valid),
+            extensions: None,
+            extras: None,
+        })
+    }
+
+    pub(crate) fn accessor(
+        &mut self,
+        data: &[f32],
+        count: usize,
+        type_: json::accessor::Type,
+        bounds: Option<(Vec<f32>, Vec<f32>)>,
+        target: Option<json::buffer::Target>,
+    ) -> json::Index<json::Accessor> {
+        let bytes: Vec<u8> = data.iter().flat_map(|v| v.to_le_bytes()).collect();
+        let view = self.view(&bytes, target);
+        let (min, max) = bounds.map_or((None, None), |(a, b)| (Some(value!(a)), Some(value!(b))));
+        self.root.push(json::Accessor {
+            buffer_view: Some(view),
+            byte_offset: None,
+            count: USize64::from(count),
+            component_type: Valid(json::accessor::GenericComponentType(
+                json::accessor::ComponentType::F32,
+            )),
+            extensions: None,
+            extras: None,
+            type_: Valid(type_),
+            min,
+            max,
+            name: None,
+            normalized: false,
+            sparse: None,
+        })
+    }
+
+    pub(crate) fn index_accessor(&mut self, indices: &[u32]) -> json::Index<json::Accessor> {
+        let bytes: Vec<u8> = indices.iter().flat_map(|v| v.to_le_bytes()).collect();
+        let view = self.view(&bytes, Some(json::buffer::Target::ElementArrayBuffer));
+        self.root.push(json::Accessor {
+            buffer_view: Some(view),
+            byte_offset: None,
+            count: USize64::from(indices.len()),
+            component_type: Valid(json::accessor::GenericComponentType(
+                json::accessor::ComponentType::U32,
+            )),
+            extensions: None,
+            extras: None,
+            type_: Valid(json::accessor::Type::Scalar),
+            min: None,
+            max: None,
+            name: None,
+            normalized: false,
+            sparse: None,
+        })
+    }
+
+    pub(crate) fn time_accessor(&mut self, times: &[f32]) -> json::Index<json::Accessor> {
+        let min = times.first().copied().unwrap_or_default();
+        let max = times.last().copied().unwrap_or_default();
+        self.accessor(
+            times,
+            times.len(),
+            json::accessor::Type::Scalar,
+            Some((vec![min], vec![max])),
+            None,
+        )
+    }
+
+    /// The `.glb` container: header, JSON chunk, binary chunk.
+    pub(crate) fn finish(mut self) -> Result<Vec<u8>, String> {
+        while !self.bin.len().is_multiple_of(4) {
+            self.bin.push(0);
+        }
+        self.root.buffers.push(json::Buffer {
+            byte_length: USize64::from(self.bin.len()),
+            name: None,
+            uri: None,
+            extensions: None,
+            extras: None,
+        });
+        let mut text = serde_json::to_vec(&self.root).map_err(|e| e.to_string())?;
+        while !text.len().is_multiple_of(4) {
+            text.push(b' ');
+        }
+        let total = 12usize
+            .saturating_add(8)
+            .saturating_add(text.len())
+            .saturating_add(8)
+            .saturating_add(self.bin.len());
+        let length =
+            |n: usize| u32::try_from(n).map_err(|_| "the level is too large for .glb".to_owned());
+        let mut out = Vec::with_capacity(total);
+        out.extend_from_slice(b"glTF");
+        out.extend_from_slice(&2u32.to_le_bytes());
+        out.extend_from_slice(&length(total)?.to_le_bytes());
+        out.extend_from_slice(&length(text.len())?.to_le_bytes());
+        out.extend_from_slice(b"JSON");
+        out.extend_from_slice(&text);
+        out.extend_from_slice(&length(self.bin.len())?.to_le_bytes());
+        out.extend_from_slice(b"BIN\0");
+        out.extend_from_slice(&self.bin);
+        Ok(out)
+    }
+}
+
+pub(crate) fn empty_node() -> json::Node {
+    json::Node {
+        camera: None,
+        children: None,
+        extensions: None,
+        extras: None,
+        matrix: None,
+        mesh: None,
+        name: None,
+        rotation: None,
+        scale: None,
+        translation: None,
+        skin: None,
+        weights: None,
+    }
+}
+
+pub(crate) fn channel(
+    samplers: &mut Vec<json::animation::Sampler>,
+    sampler: json::animation::Sampler,
+    node: json::Index<json::Node>,
+    property: json::animation::Property,
+) -> json::animation::Channel {
+    let index = json::Index::push(samplers, sampler);
+    json::animation::Channel {
+        sampler: index,
+        target: json::animation::Target {
+            extensions: None,
+            extras: None,
+            node,
+            path: Valid(property),
+        },
+        extensions: None,
+        extras: None,
+    }
+}
+
+pub(crate) fn raw(value: &serde_json::Value) -> Result<json::Extras, String> {
+    serde_json::value::to_raw_value(value)
+        .map(Some)
+        .map_err(|e| e.to_string())
+}

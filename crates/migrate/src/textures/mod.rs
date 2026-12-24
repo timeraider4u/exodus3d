@@ -1,0 +1,171 @@
+//! `migrate textures`: old texture files to PNG.
+
+mod libraries;
+mod masks;
+
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+
+use legacy_formats::editor::{Gfx, palette_swatch, parse_palette};
+use legacy_formats::gebm::{Bitmap, Format18};
+use legacy_formats::{DecodeNotes, FileKind, RgbaImage};
+
+use crate::input::{Inputs, RunError, read_limited, stem};
+use crate::output::{Output, OutputError, safe_name};
+use crate::report::{Format, Item, Report};
+
+/// Settings for one run.
+#[derive(Debug, Clone)]
+pub(crate) struct Options {
+    /// A file, or a folder searched recursively.
+    pub(crate) input: PathBuf,
+    /// Where PNG files are written.
+    pub(crate) output: PathBuf,
+    /// Replace PNG files that already exist.
+    pub(crate) overwrite: bool,
+    /// Use `A_<name>.bmp` as the alpha of `<name>.bmp` in the same folder.
+    pub(crate) alpha_masks: bool,
+    /// How to read pixel format 18 in texture libraries.
+    pub(crate) format18: Format18,
+}
+
+/// Converts everything under `options.input`.
+pub(crate) fn run(options: &Options) -> Result<Report, RunError> {
+    let (inputs, output) = Inputs::open(&options.input, &options.output, options.overwrite)?;
+    let pairs = if options.alpha_masks {
+        masks::find_mask_pairs(&inputs.files)
+    } else {
+        HashMap::new()
+    };
+    let masks: HashSet<&PathBuf> = pairs.values().collect();
+    let mut converter = Converter {
+        options,
+        output,
+        inputs: &inputs,
+        report: Report::default(),
+    };
+    for file in &inputs.files {
+        if masks.contains(file) {
+            continue; // converted together with its colour image
+        }
+        converter.convert_file(file, pairs.get(file), inputs.single_file);
+    }
+    Ok(converter.report)
+}
+
+/// The state of one run; the parts for each file kind are in the
+/// submodules.
+struct Converter<'a> {
+    options: &'a Options,
+    output: Output,
+    inputs: &'a Inputs,
+    report: Report,
+}
+
+impl Converter<'_> {
+    pub(super) fn convert_file(&mut self, file: &Path, mask: Option<&PathBuf>, explicit: bool) {
+        let source = self.inputs.relative(file);
+        let data = match read_limited(file) {
+            Ok(data) => data,
+            Err(reason) => {
+                self.report
+                    .push(Item::failed(source, Format::Unknown, reason));
+                return;
+            }
+        };
+        let extension = file
+            .extension()
+            .map(|e| e.to_string_lossy().to_lowercase())
+            .unwrap_or_default();
+        let target_dir = self.output.target_dir(file);
+        let stem = stem(file);
+        match (FileKind::detect(&data), extension.as_str()) {
+            (Some(FileKind::Container), "txl") => self.library(&source, &data, &target_dir.join(safe_name(&stem))),
+            (Some(FileKind::Container), _) => self.not_texture(
+                &source,
+                explicit,
+                "a container that is not a texture library (.txl); actors are converted in milestone 4",
+            ),
+            (Some(FileKind::NativeBitmap), _) => {
+                let result = Bitmap::parse(&data)
+                    .map_err(|e| e.to_string())
+                    .and_then(|b| b.to_rgba(Format18::AsSpecified).map_err(|e| e.to_string()));
+                self.write_one(source, Format::NativeBitmap, result, &target_dir, &stem);
+            }
+            (Some(FileKind::Bmp), _) => self.bmp(source, &data, mask, &target_dir, &stem),
+            (Some(FileKind::EegcLibrary), _) => self.eegc(&source, &data, &target_dir.join(safe_name(&stem))),
+            (Some(FileKind::Wad2), _) => self.wad2(&source, &data, &target_dir.join(safe_name(&stem))),
+            (None, "gfx") => {
+                let result = Gfx::parse(&data)
+                    .and_then(|g| {
+                        let mut notes = DecodeNotes::default();
+                        if g.trailing_bytes > 0 {
+                            notes.warnings.push(format!("{} bytes after the image are ignored", g.trailing_bytes));
+                        }
+                        g.to_rgba().map(|img| (img, notes))
+                    })
+                    .map_err(|e| e.to_string());
+                self.write_one(source, Format::Gfx, result, &target_dir, &stem);
+            }
+            (None, "pal") => {
+                let result = parse_palette(&data).and_then(|p| palette_swatch(&p)).map_err(|e| e.to_string()).map(|img| {
+                    let notes = DecodeNotes {
+                        warnings: Vec::new(),
+                        dropped: vec!["written as a 16 × 16 grid of swatches; entry 0 at the top left".to_owned()],
+                    };
+                    (img, notes)
+                });
+                self.write_one(source, Format::Palette, result, &target_dir, &stem);
+            }
+            _ => self.not_texture(&source, explicit, "not a texture file"),
+        }
+    }
+
+    pub(super) fn not_texture(&mut self, source: &str, explicit: bool, reason: &str) {
+        if explicit {
+            self.report.push(Item::failed(
+                source.to_owned(),
+                Format::Unknown,
+                reason.to_owned(),
+            ));
+        } else {
+            self.report.skip(source);
+        }
+    }
+
+    /// Writes one image and records the result. Returns the written path.
+    pub(super) fn write_one(
+        &mut self,
+        source: String,
+        format: Format,
+        result: Result<(RgbaImage, DecodeNotes), String>,
+        dir: &Path,
+        name: &str,
+    ) -> Option<PathBuf> {
+        let (image, notes) = match result {
+            Ok(ok) => ok,
+            Err(reason) => {
+                self.report.push(Item::failed(source, format, reason));
+                return None;
+            }
+        };
+        let mut notes = notes;
+        match self.output.write_png(dir, name, &image) {
+            Ok(written) => {
+                if let Some(renamed) = &written.renamed_from {
+                    notes.warnings.push(format!(
+                        "name {renamed:?} was already used; written as {:?}",
+                        written.file_name()
+                    ));
+                }
+                self.report
+                    .push(Item::converted(source, format, written.path.clone(), notes));
+                Some(written.path)
+            }
+            Err(OutputError(reason)) => {
+                self.report.push(Item::failed(source, format, reason));
+                None
+            }
+        }
+    }
+}

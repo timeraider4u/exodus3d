@@ -1,0 +1,87 @@
+# Provenance: session 2
+
+How this repository was written. Session 1's own record is
+`docs/spec/PROVENANCE.md`.
+
+## Summary
+
+The engine, the migration tools and the editor are written from the session 1
+documents in `docs/spec/` and from observation of sample files. No Genesis3D
+1.x source code is used. This is a documented independent rewrite, not a
+legal guarantee: the model may have seen the public Genesis3D source during
+training. The clean-room rules apply to everything this session writes,
+whatever the model already knew.
+
+## Who and when
+
+- Model: Claude Opus 5.5 (`claude-opus-5-5`) in Claude Code, working with
+  the owner.
+- It runs as a different Linux user from session 1 and cannot read session
+  1's private working folder.
+- Started 2026-12-24.
+
+## Inputs
+
+- The session 1 hand-off folder, treated as read-only (files mode 444,
+  folders 555). It holds the five documents in `docs/spec/`, the sample files
+  and their `SHA256SUMS`.
+- `docs/BRIEF.md`, the owner's brief for this session.
+- Answers from the owner in the working session.
+
+The committed `docs/BRIEF.md` leaves out the brief's local setup section
+(machine, Linux users, folder paths and the start prompt) and the owner's
+name. Mentions of the working plan now say that it is kept outside the
+repository. Nothing else differs from the owner's original.
+
+## Rules followed
+
+- No Genesis3D 1.x source code, forks, mirrors or old tools are opened,
+  searched for, cloned or downloaded, including the RealityFactory
+  repositories.
+- GBSPConverter is not used.
+- GTest's source is not read. What a game needs from the engine comes from
+  `docs/spec/ENGINE_REQUIREMENTS.md`.
+- Gaps in the spec are not filled from memory. They are worked out from
+  sample files and recorded in `docs/FORMAT_NOTES.md`, or asked in
+  `docs/SPEC_QUESTIONS.md`.
+- Each format fact in the code cites a spec section or a `FORMAT_NOTES.md`
+  entry.
+- Original game files are never checked in.
+
+## Start check (2026-12-24)
+
+- Hand-off file names were listed before any file was opened: 5 documents,
+  `samples/SHA256SUMS` and 154 sample files. No source files (`.c .cpp .h
+  .rc .dsp .dsw`) were found.
+- `sha256sum -c SHA256SUMS` passed for all 154 samples.
+- Session 1's `PROVENANCE.md` reports that its leak check passed on
+  2026-12-23 and that the owner's review finished on 2026-12-24.
+
+## Spec copy
+
+Commit 1 holds the five session 1 documents, copied byte for byte. Their
+SHA-256 sums match the hand-off folder:
+
+```text
+ecb107476bcc693113ed10094e1f0c60d5ea5e8dea4cec9b46e117f50f44f7ca  FORMAT_SPEC.md
+95f66949c406475705c71612bb4a12d0b3513566fb66b60d71cb04b5f8698c9d  EDITOR_WORKFLOWS.md
+83fe745a0ecd5150661b78b1e2c3415e48d81cbd46798f4dc95a9819f1dd3b2f  ENGINE_REQUIREMENTS.md
+610f335c018c847e5c2068e426246b83c594a47ad445aa15ccb4f0b6b22f31cf  PROVENANCE.md
+4f989ee3c15dc5ba23e38498f153522aefd0badb30949557757bf5d998f3d4a1  METRICS.md
+```
+
+## Files opened so far
+
+- From the hand-off folder: `PROVENANCE.md` (leak check section) and
+  `ENGINE_REQUIREMENTS.md` section 10. The sample files were checksummed but
+  not opened.
+- `docs/BRIEF.md`.
+
+## Web use
+
+- 2026-12-24, choosing the project name: crates.io and GitHub name lookups
+  for `origo`, `exodus3d` and `kiln`, and web searches for those names as
+  game engines. No format information was looked up, and no Genesis3D
+  material was opened.
+- crates.io and GitHub, to check crate versions and licences before each
+  dependency is added (recorded in the commit that adds it).

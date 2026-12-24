@@ -1,0 +1,31 @@
+# Build output
+/target/
+**/*.rs.bk
+
+# Local-only documents: the full brief and the working plan stay out of the
+# repository (the plan is kept outside it).
+*.local.md
+/docs/PLAN.md
+
+# Original game files are never checked in (see docs/BRIEF.md). Tests use
+# small files that the project generates itself.
+samples/
+gtest-handoff/
+engine-handoff/
+*.[bB][sS][pP]
+*.3[dD][tT]
+*.[tT][xX][lL]
+*.[aA][cC][tT]
+*.[bB][mM][pP]
+*.[wW][aA][vV]
+*.[dD][eE][mM]
+*.[gG][fF][xX]
+*.[pP][aA][lL]
+*.[wW][aA][dD]
+*.[pP][rR][cC]
+
+# Editor and OS clutter
+.vscode/
+.idea/
+*.swp
+.DS_Store

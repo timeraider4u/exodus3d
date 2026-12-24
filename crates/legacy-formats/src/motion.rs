@@ -473,7 +473,9 @@ struct Lines<'a> {
 }
 
 impl<'a> Lines<'a> {
+    /// A zero byte ends the text: the chunk may be zero-terminated.
     fn new(data: &'a [u8]) -> Self {
+        let data = data.split(|&b| b == 0).next().unwrap_or_default();
         Self { data, position: 0 }
     }
 
@@ -485,8 +487,6 @@ impl<'a> Lines<'a> {
     fn next_line(&mut self, what: &str) -> ParseResult<(usize, String)> {
         loop {
             let rest = self.data.get(self.position..).unwrap_or_default();
-            // A zero byte ends the text: the chunk may be zero-terminated.
-            let rest = rest.split(|&b| b == 0).next().unwrap_or_default();
             if rest.is_empty() {
                 return Err(invalid(
                     self.position,

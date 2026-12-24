@@ -131,4 +131,40 @@ mod tests {
         ];
         assert_eq!(newell_normal(&square), Some([0.0, 0.0, 1.0]));
     }
+
+    fn close(a: [f32; 4], b: [f32; 4]) -> bool {
+        a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-5)
+    }
+
+    #[test]
+    fn quaternion_helpers_agree() {
+        let identity = [0.0, 0.0, 0.0, 1.0];
+        // A quarter turn about +Y.
+        let (s, c) = std::f32::consts::FRAC_PI_4.sin_cos();
+        let quarter = [0.0, s, 0.0, c];
+        assert!(close(mul_q(quarter, conjugate(quarter)), identity));
+        assert!(close(exp_q(log_q(quarter)), quarter));
+        assert_eq!(log_q(identity), [0.0; 3]);
+        assert_eq!(exp_q([0.0; 3]), identity);
+        // Half-way to a quarter turn is an eighth turn.
+        let (s8, c8) = std::f32::consts::FRAC_PI_8.sin_cos();
+        assert!(close(slerp(identity, quarter, 0.5), [0.0, s8, 0.0, c8]));
+        assert_eq!(slerp(quarter, quarter, 0.3), quarter);
+        assert_eq!(normalize4([0.0; 4]), identity);
+        assert!(close(normalize4([0.0, 0.0, 0.0, 2.0]), identity));
+    }
+
+    #[test]
+    fn degenerate_polygons_have_no_normal() {
+        assert_eq!(newell_normal(&[]), None);
+        assert_eq!(newell_normal(&[[1.0, 2.0, 3.0]; 3]), None);
+        assert_eq!(
+            bounds(&[[1.0, -2.0, 3.0], [-1.0, 2.0, 0.0]]),
+            ([-1.0, -2.0, 0.0], [1.0, 2.0, 3.0])
+        );
+        assert_eq!(
+            add([1.0, 2.0, 3.0], sub([1.0; 3], [1.0; 3])),
+            [1.0, 2.0, 3.0]
+        );
+    }
 }

@@ -328,4 +328,31 @@ mod tests {
         assert_eq!(t.len(), 31);
         assert!(v.iter().all(|r| (r[3] - 1.0).abs() < 1e-6));
     }
+
+    #[test]
+    fn looped_hermite_ends_use_the_keys_across_the_seam() {
+        // Spec 5.10, as read in SPEC_QUESTIONS.md Q-001: key n−2 comes
+        // before key 0, and key 1 after the last key.
+        let times = [0.0, 1.0, 2.0, 3.0];
+        let points = [[0.0; 3], [1.0, 0.0, 0.0], [3.0, 0.0, 0.0], [0.0; 3]];
+        let t = hermite_tangents(&times, &points, true);
+        // (P1 − P2) / (t1 − (t2 − 3)) = −2 / 2 at both ends.
+        assert_eq!(t[0], [-1.0, 0.0, 0.0]);
+        assert_eq!(t[3], [-1.0, 0.0, 0.0]);
+        assert_eq!(t[1], [1.5, 0.0, 0.0]);
+        // Too few keys for a loop: plain end differences.
+        let open = hermite_tangents(&times[..2], &points[..2], true);
+        assert_eq!(open, vec![[1.0, 0.0, 0.0]; 2]);
+        assert_eq!(hermite_tangents(&[0.0], &[[5.0; 3]], false), vec![[0.0; 3]]);
+    }
+
+    #[test]
+    fn keys_at_the_same_time_are_dropped() {
+        let mut notes = DecodeNotes::default();
+        let (t, v) = increasing(&[0.0, 1.0, 1.0, 0.5, 2.0], &[0, 1, 2, 3, 4], &mut notes);
+        assert_eq!(t, vec![0.0, 1.0, 2.0]);
+        assert_eq!(v, vec![0, 1, 4]);
+        assert!(notes.warnings[0].starts_with("2 motion keys"));
+        assert_eq!(resample_squad(&[], &[]), (Vec::new(), Vec::new()));
+    }
 }

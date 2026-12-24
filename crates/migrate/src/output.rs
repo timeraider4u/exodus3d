@@ -241,4 +241,40 @@ mod tests {
         assert_eq!(safe_name(""), "_");
         assert_eq!(safe_name("ümlaut"), "_mlaut");
     }
+
+    #[test]
+    fn names_differing_only_in_case_get_a_number() {
+        let base = std::env::temp_dir().join(format!("migrate-output-{}", std::process::id()));
+        let input = base.join("in");
+        fs::create_dir_all(input.join("Sub Dir")).unwrap();
+        let mut output = Output::new(&base.join("out"), &input, Some(&input), false).unwrap();
+        let dir = output.target_dir(&input.join("Sub Dir/file.bsp"));
+        assert!(dir.ends_with("out/Sub_Dir"), "{}", dir.display());
+        let first = output.write_file(&dir, "Wall", "png", b"1").unwrap();
+        assert_eq!(first.renamed_from, None);
+        let second = output.write_file(&dir, "WALL", "png", b"2").unwrap();
+        assert_eq!(second.renamed_from.as_deref(), Some("WALL.png"));
+        assert_eq!(second.file_name(), "WALL-2.png");
+        assert_eq!(fs::read(&second.path).unwrap(), b"2");
+        // A later run without --overwrite keeps what is there.
+        let mut again = Output::new(&base.join("out"), &input, None, false).unwrap();
+        let err = again.write_file(&dir, "Wall", "png", b"3").unwrap_err();
+        assert!(err.0.contains("use --overwrite"), "{}", err.0);
+        assert!(!dir.join("Wall.png.partial").exists());
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn png_files_keep_alpha_only_when_needed() {
+        let decode = |bytes: Vec<u8>| {
+            let reader = png::Decoder::new(std::io::Cursor::new(bytes))
+                .read_info()
+                .unwrap();
+            reader.info().color_type
+        };
+        let opaque = RgbaImage::from_pixels(1, 1, vec![1, 2, 3, 255]).unwrap();
+        let clear = RgbaImage::from_pixels(1, 1, vec![1, 2, 3, 0]).unwrap();
+        assert_eq!(decode(encode_png(&opaque).unwrap()), png::ColorType::Rgb);
+        assert_eq!(decode(encode_png(&clear).unwrap()), png::ColorType::Rgba);
+    }
 }

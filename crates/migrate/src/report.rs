@@ -210,3 +210,52 @@ impl Report {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_report_lists_items_counts_and_skipped_files() {
+        let mut report = Report::default();
+        let notes = DecodeNotes {
+            warnings: vec!["odd size".to_owned()],
+            dropped: vec!["mip levels".to_owned()],
+        };
+        report.push(Item::converted(
+            "a.bmp".to_owned(),
+            Format::Bmp,
+            PathBuf::from("out/a.png"),
+            notes,
+        ));
+        report.push(Item::converted(
+            "lib.txl:b".to_owned(),
+            Format::LibraryEntry,
+            PathBuf::from("out/b.png"),
+            DecodeNotes::default(),
+        ));
+        report.push(Item::failed(
+            "c.bmp".to_owned(),
+            Format::Bmp,
+            "cut short".to_owned(),
+        ));
+        for s in ["x.WAV", "y.wav", "README"] {
+            report.skip(s);
+        }
+        assert_eq!(report.failed(), 1);
+        let mut out = Vec::new();
+        report.write(&mut out).unwrap();
+        let text = String::from_utf8(out).unwrap();
+        for line in [
+            "warn a.bmp -> out/a.png\n       warning: odd size\n       dropped: mip levels\n",
+            "ok   lib.txl:b -> out/b.png\n",
+            "FAIL c.bmp: cut short\n",
+            "| texture library entries (.txl) | 1 | 0 | 0 |",
+            "| Windows bitmaps (.bmp) | 0 | 1 | 1 |",
+            "| **All** | 1 | 1 | 1 |",
+            "Other files, left alone: 3 (1 (none), 2 .wav)",
+        ] {
+            assert!(text.contains(line), "{line:?} missing:\n{text}");
+        }
+    }
+}

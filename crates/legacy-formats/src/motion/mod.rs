@@ -1,8 +1,13 @@
-//! Motions in text form (spec 5.6, 5.7, 5.9, 5.10), as stored in compiled
-//! levels (spec 4.19) and in `.mot` files.
+//! Motions (spec 5.5–5.10): the text form, as stored in compiled levels
+//! (spec 4.19) and in `.mot` files, and the binary form, as stored in
+//! actors.
 
+mod binary;
 mod keys;
 mod text;
+
+pub use binary::parse_binary_motion;
+pub(crate) use binary::read_string_list;
 
 use crate::ParseResult;
 use crate::error::invalid;
@@ -78,6 +83,56 @@ pub enum RotationInterpolation {
     Slerp,
     /// Code 2: spherical quadrangle.
     Squad,
+}
+
+impl TranslationInterpolation {
+    /// The interpolation of key-list code 0–2 (spec 5.10).
+    #[must_use]
+    pub fn from_code(code: u32) -> Option<Self> {
+        match code {
+            0 => Some(Self::Linear),
+            1 => Some(Self::Hermite),
+            2 => Some(Self::HermiteZeroTangents),
+            _ => None,
+        }
+    }
+}
+
+impl RotationInterpolation {
+    /// The interpolation of key-list code 0–2 (spec 5.10).
+    #[must_use]
+    pub fn from_code(code: u32) -> Option<Self> {
+        match code {
+            0 => Some(Self::Linear),
+            1 => Some(Self::Slerp),
+            2 => Some(Self::Squad),
+            _ => None,
+        }
+    }
+}
+
+/// The rotation by `angle` radians about the unit `axis`, as a quaternion
+/// stored W, X, Y, Z: (cos θ/2, a·sin θ/2) (spec 5.8).
+pub(crate) fn hinge([x, y, z]: [f32; 3], angle: f32) -> [f32; 4] {
+    let (sin, cos) = (angle / 2.0).sin_cos();
+    [cos, x * sin, y * sin, z * sin]
+}
+
+/// The name checksum of a string list (spec 5.7): for each string, add its
+/// characters as signed 8-bit values, then multiply the total by 3, with
+/// 32-bit wrapping arithmetic. Characters are taken in Windows-1252, the
+/// encoding the strings were read from.
+#[must_use]
+pub fn name_checksum(names: &[String]) -> i32 {
+    let mut total = 0i32;
+    for name in names {
+        for c in name.chars() {
+            let byte = crate::image::encode_windows_1252(c).unwrap_or(b'?');
+            total = total.wrapping_add(i32::from(i8::from_ne_bytes([byte])));
+        }
+        total = total.wrapping_mul(3);
+    }
+    total
 }
 
 /// The motions of a compiled level's moving models (spec 4.19).

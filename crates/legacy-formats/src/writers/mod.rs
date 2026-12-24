@@ -25,33 +25,52 @@ pub struct Member<'a> {
     pub data: &'a [u8],
 }
 
-/// Writes a plain "VF00" container with members in the root folder
-/// (spec 2.2-2.4). With `key` set it writes a masked "CF00" container
-/// (spec 2.5) whose member bytes are XOR-ed with the key.
+/// Writes a plain "VF00" container with members in the root folder, names
+/// taken as they are (spec 2.2-2.4). With `key` set it writes a masked
+/// "CF00" container (spec 2.5) whose member bytes are XOR-ed with the key.
 #[must_use]
 pub fn container(members: &[Member<'_>], key: Option<u8>) -> Vec<u8> {
+    write_container(members, key, false)
+}
+
+/// Like [`container`], but a `/` in a name places the member in folders
+/// ("Motions/0"), and a name ending in `/` makes an empty folder
+/// ("Motions/").
+#[must_use]
+pub fn container_with_folders(members: &[Member<'_>], key: Option<u8>) -> Vec<u8> {
+    write_container(members, key, true)
+}
+
+fn write_container(members: &[Member<'_>], key: Option<u8>, folders: bool) -> Vec<u8> {
     let mut data = Vec::new();
-    let mut placed = Vec::new();
+    let mut root = Folder::default();
     for m in members {
-        placed.push((m.name, 24 + data.len(), m.data.len()));
-        data.extend(m.data.iter().map(|b| b ^ key.unwrap_or(0)));
+        let parts: Vec<&str> = if folders {
+            m.name.split('/').collect()
+        } else {
+            vec![m.name]
+        };
+        let (file, folders) = parts.split_last().unwrap();
+        let mut folder = &mut root;
+        for name in folders {
+            folder = folder.folder(name);
+        }
+        if !file.is_empty() || folders.is_empty() {
+            folder
+                .items
+                .push(Item::File(file.to_string(), 24 + data.len(), m.data.len()));
+            data.extend(m.data.iter().map(|b| b ^ key.unwrap_or(0)));
+        }
     }
     let dir_offset = 24 + data.len();
     let mut dir = Vec::new();
     dir.extend_from_slice(b"DT01");
     dir.extend_from_slice(&[0; 4]); // block size, filled in below
     node(&mut dir, "", 2, 0, 0);
-    // Spec 2.3: newest member first in the sibling chain.
-    for (name, offset, size) in placed.iter().rev() {
-        node(&mut dir, name, 0, *size, *offset);
-        dir.extend_from_slice(&u32::MAX.to_le_bytes()); // no children
-    }
-    dir.extend_from_slice(&u32::MAX.to_le_bytes()); // end of the root's children
+    root.write(&mut dir);
     dir.extend_from_slice(&u32::MAX.to_le_bytes()); // root has no sibling
     let block = dir.len() as u32;
     dir[4..8].copy_from_slice(&block.to_le_bytes());
-    // The sibling slots: each node's sibling is the next node, written as
-    // the next marker, so the chain above is already in the right shape.
     let end = dir_offset + dir.len();
     let mut out = Vec::new();
     out.extend_from_slice(if key.is_some() { b"CF00" } else { b"VF00" });
@@ -64,6 +83,54 @@ pub fn container(members: &[Member<'_>], key: Option<u8>) -> Vec<u8> {
     out.extend_from_slice(&data);
     out.extend_from_slice(&dir);
     out
+}
+
+#[derive(Default)]
+struct Folder {
+    items: Vec<Item>,
+}
+
+enum Item {
+    /// Name, offset, size.
+    File(String, usize, usize),
+    Folder(String, Folder),
+}
+
+impl Folder {
+    fn folder(&mut self, name: &str) -> &mut Folder {
+        let at = self
+            .items
+            .iter()
+            .position(|i| matches!(i, Item::Folder(n, _) if n == name))
+            .unwrap_or_else(|| {
+                self.items
+                    .push(Item::Folder(name.to_owned(), Folder::default()));
+                self.items.len() - 1
+            });
+        match &mut self.items[at] {
+            Item::Folder(_, f) => f,
+            Item::File(..) => unreachable!(),
+        }
+    }
+
+    /// Spec 2.3: each node, then its children's list, then its next
+    /// sibling; a list ends with the "no node" marker. Newest member first
+    /// in the sibling chain.
+    fn write(&self, dir: &mut Vec<u8>) {
+        for item in self.items.iter().rev() {
+            match item {
+                Item::File(name, offset, size) => {
+                    node(dir, name, 0, *size, *offset);
+                    dir.extend_from_slice(&u32::MAX.to_le_bytes()); // no children
+                }
+                Item::Folder(name, folder) => {
+                    node(dir, name, 2, 0, 0);
+                    folder.write(dir);
+                }
+            }
+        }
+        dir.extend_from_slice(&u32::MAX.to_le_bytes()); // end of the list
+    }
 }
 
 fn node(dir: &mut Vec<u8>, name: &str, attributes: u32, size: usize, offset: usize) {

@@ -5,7 +5,7 @@ use crate::ParseResult;
 use crate::error::invalid;
 
 use super::text::{Lines, expect_signature, first_float, floats, parse_flag, parse_number};
-use super::{Event, KeyList, Path, RotationInterpolation, TranslationInterpolation};
+use super::{Event, KeyList, Path, RotationInterpolation, TranslationInterpolation, hinge};
 
 /// Spec 5.9, text form.
 pub(super) fn read_events(lines: &mut Lines<'_>) -> ParseResult<Vec<Event>> {
@@ -44,12 +44,8 @@ pub(super) fn read_path(lines: &mut Lines<'_>) -> ParseResult<Path> {
     let (at, rest) = lines.keyword_value("Rotation")?;
     if channel_present(at, &rest, has_code)? {
         let (list, code) = read_keys(lines, 4)?;
-        let interpolation = match code {
-            0 => RotationInterpolation::Linear,
-            1 => RotationInterpolation::Slerp,
-            2 => RotationInterpolation::Squad,
-            other => return Err(invalid(at, format!("rotation interpolation {other}"))),
-        };
+        let interpolation = RotationInterpolation::from_code(code)
+            .ok_or_else(|| invalid(at, format!("rotation interpolation {code}")))?;
         let values = list.values;
         path.rotation = Some(KeyList {
             interpolation,
@@ -61,12 +57,8 @@ pub(super) fn read_path(lines: &mut Lines<'_>) -> ParseResult<Path> {
     let (at, rest) = lines.keyword_value("Translation")?;
     if channel_present(at, &rest, has_code)? {
         let (list, code) = read_keys(lines, 3)?;
-        let interpolation = match code {
-            0 => TranslationInterpolation::Linear,
-            1 => TranslationInterpolation::Hermite,
-            2 => TranslationInterpolation::HermiteZeroTangents,
-            other => return Err(invalid(at, format!("translation interpolation {other}"))),
-        };
+        let interpolation = TranslationInterpolation::from_code(code)
+            .ok_or_else(|| invalid(at, format!("translation interpolation {code}")))?;
         let values = list
             .values
             .into_iter()
@@ -122,7 +114,7 @@ pub(super) fn read_keys(lines: &mut Lines<'_>, width: usize) -> ParseResult<(Raw
         other => return Err(invalid(at, format!("loop flag {other}"))),
     };
     let even_times = storage & 2 != 0;
-    let hinge = width == 4 && storage & 1 != 0;
+    let is_hinge = width == 4 && storage & 1 != 0;
 
     let mut times = Vec::with_capacity(count);
     if even_times {
@@ -136,7 +128,7 @@ pub(super) fn read_keys(lines: &mut Lines<'_>, width: usize) -> ParseResult<(Raw
             index += 1.0;
         }
     }
-    let axis = if hinge {
+    let axis = if is_hinge {
         let (at, line) = lines.next_line("the hinge axis")?;
         let &[x, y, z] = floats(at, &line, 3, "hinge axis")?.as_slice() else {
             return Err(invalid(at, "the hinge axis needs three numbers"));
@@ -145,7 +137,7 @@ pub(super) fn read_keys(lines: &mut Lines<'_>, width: usize) -> ParseResult<(Raw
     } else {
         None
     };
-    let per_key = if hinge { 1 } else { width };
+    let per_key = if is_hinge { 1 } else { width };
     let mut values = Vec::with_capacity(count);
     for _ in 0..count {
         let (at, line) = lines.next_line("a key")?;
@@ -168,12 +160,7 @@ pub(super) fn read_keys(lines: &mut Lines<'_>, width: usize) -> ParseResult<(Raw
         }
         let mut key = [0f32; 4];
         if let Some(axis) = axis {
-            // Spec 5.8: rotation by angle θ about a unit axis a is
-            // (cos θ/2, a·sin θ/2), stored W, X, Y, Z.
-            let angle = value.first().copied().unwrap_or_default();
-            let (sin, cos) = (angle / 2.0).sin_cos();
-            let [x, y, z] = axis;
-            key = [cos, x * sin, y * sin, z * sin];
+            key = hinge(axis, value.first().copied().unwrap_or_default());
         } else {
             for (slot, v) in key.iter_mut().zip(value) {
                 *slot = *v;

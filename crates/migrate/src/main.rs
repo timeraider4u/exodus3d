@@ -3,6 +3,7 @@
 //! Each subcommand reads one kind of old file and writes the new format. The
 //! original files are only read, never changed.
 
+mod animation;
 mod glb;
 mod input;
 mod levels;

@@ -71,7 +71,7 @@ fn the_small_level_has_its_parts() {
     let classes = &json["scenes"][0]["extras"]["classes"]["PlayerStart"][0];
     assert_eq!(classes["name"], "origin");
     assert_eq!(classes["type"], "point");
-    assert_eq!(interpolations(&json), ["CUBICSPLINE", "LINEAR"]);
+    assert_eq!(interpolations(&json), ["LINEAR", "LINEAR"]);
     assert!(notes.warnings.is_empty(), "{}", warnings(&notes));
     assert!(
         notes
@@ -131,14 +131,19 @@ fn every_interpolation_becomes_a_gltf_sampler() {
     let (json, _) = write(&level_with(Some(&motions(1, &[&linear]))));
     assert_eq!(interpolations(&json), ["LINEAR"]);
 
+    // Hermite curves are sampled at 30 frames per second, keys included.
     let zero = HERMITE.replace("Keys 3 1 0 0", "Keys 3 2 0 0");
     let (json, _) = write(&level_with(Some(&motions(1, &[&zero]))));
-    assert_eq!(interpolations(&json), ["CUBICSPLINE"]);
+    assert_eq!(interpolations(&json), ["LINEAR"]);
+    let input = json["animations"][0]["samplers"][0]["input"]
+        .as_u64()
+        .unwrap();
+    assert_eq!(json["accessors"][input as usize]["count"], 61);
 
     let keys = "0 1 0 0 0\n1 0 1 0 0\n2 1 0 0 0\n";
     let (json, notes) = write(&level_with(Some(&motions(1, &[&rotation(0, keys)]))));
     assert_eq!(interpolations(&json), ["LINEAR"]);
-    assert!(warnings(&notes).contains("linear rotation channel"));
+    assert!(notes.warnings.is_empty(), "{}", warnings(&notes));
 
     // Squad is resampled at 30 frames per second: 61 keys over 2 s.
     let (json, _) = write(&level_with(Some(&motions(1, &[&rotation(2, keys)]))));

@@ -25,8 +25,11 @@ pub(crate) fn translation_sampler(
 ) -> json::animation::Sampler {
     let (times, values) = increasing(&keys.times, &keys.values, notes);
     let points: Vec<[f32; 3]> = values.iter().map(|v| place(*v)).collect();
-    let (interpolation, output): (_, Vec<[f32; 3]>) = match keys.interpolation {
-        TranslationInterpolation::Linear => (json::animation::Interpolation::Linear, points),
+    let (times, output) = match keys.interpolation {
+        TranslationInterpolation::Linear => (times, points),
+        // glTF's cubic spline would carry spec 5.10's curve exactly, but
+        // common tools (Blender among them) drop its tangents and draw a
+        // curve of their own. Sampled, the curve plays the same everywhere.
         TranslationInterpolation::Hermite | TranslationInterpolation::HermiteZeroTangents => {
             let zero = keys.interpolation == TranslationInterpolation::HermiteZeroTangents;
             let tangents = if zero {
@@ -34,14 +37,10 @@ pub(crate) fn translation_sampler(
             } else {
                 hermite_tangents(&times, &points, keys.looped)
             };
-            // glTF cubic spline: in-tangent, value, out-tangent per key.
-            let mut out = Vec::with_capacity(points.len().saturating_mul(3));
-            for (p, t) in points.iter().zip(&tangents) {
-                out.extend([*t, *p, *t]);
-            }
-            (json::animation::Interpolation::CubicSpline, out)
+            resample_hermite(&times, &points, &tangents)
         }
     };
+    let interpolation = json::animation::Interpolation::Linear;
     let input = glb.time_accessor(&times);
     let output = glb.accessor(
         output.as_flattened(),
@@ -82,15 +81,14 @@ pub(crate) fn rotation_sampler(
         }
         quats.push(q);
     }
+    // Sampled like translation: tools that blend the four numbers of a
+    // rotation one by one (Blender among them) then play the right turn at
+    // every frame.
     let (times, quats) = match keys.interpolation {
-        RotationInterpolation::Slerp => (times, quats),
-        RotationInterpolation::Linear => {
-            notes.warnings.push(
-                "a linear rotation channel is written as spherical; the speed between keys differs slightly"
-                    .to_owned(),
-            );
-            (times, quats)
-        }
+        RotationInterpolation::Slerp => resample_rotation(&times, &quats, slerp),
+        RotationInterpolation::Linear => resample_rotation(&times, &quats, |a, b, s| {
+            normalize4(std::array::from_fn(|c| a[c] + s * (b[c] - a[c])))
+        }),
         RotationInterpolation::Squad => resample_squad(&times, &quats),
     };
     let input = glb.time_accessor(&times);
@@ -176,11 +174,96 @@ fn hermite_tangents(times: &[f32], points: &[[f32; 3]], looped: bool) -> Vec<[f3
     out
 }
 
+/// The sample times for a curve through keys at `times`: every key time,
+/// and in between a fixed rate from the first key.
+fn sample_times(times: &[f32]) -> Vec<f32> {
+    let (Some(&start), Some(&end)) = (times.first(), times.last()) else {
+        return Vec::new();
+    };
+    let steps = ((end - start) * RESAMPLE_RATE).ceil().clamp(0.0, 1e6) as u32;
+    let mut out: Vec<f32> = (0..=steps)
+        .map(|step| (start + step as f32 / RESAMPLE_RATE).min(end))
+        .chain(times.iter().copied())
+        .collect();
+    out.sort_by(f32::total_cmp);
+    // Times closer than a thousandth of a frame are one sample.
+    out.dedup_by(|b, a| *b - *a < 1e-3 / RESAMPLE_RATE);
+    out
+}
+
+/// The key segment that holds time `t` and how far along it `t` is.
+fn segment(times: &[f32], t: f32) -> (usize, f32) {
+    let i = times
+        .windows(2)
+        .position(|w| matches!(w, [a, b] if t >= *a && t <= *b))
+        .unwrap_or(0);
+    let (t0, t1) = (
+        times.get(i).copied().unwrap_or(t),
+        times.get(i.saturating_add(1)).copied().unwrap_or(t),
+    );
+    let s = if t1 > t0 { (t - t0) / (t1 - t0) } else { 0.0 };
+    (i, s.clamp(0.0, 1.0))
+}
+
+/// Spec 5.10's Hermite curve sampled at a fixed rate and at every key.
+/// `tangents` are per second, as [`hermite_tangents`] gives them.
+fn resample_hermite(
+    times: &[f32],
+    points: &[[f32; 3]],
+    tangents: &[[f32; 3]],
+) -> (Vec<f32>, Vec<[f32; 3]>) {
+    if points.len() < 2 {
+        return (times.to_vec(), points.to_vec());
+    }
+    let out_t = sample_times(times);
+    let get = |v: &[[f32; 3]], k: usize| v.get(k).copied().unwrap_or_default();
+    let out_p = out_t
+        .iter()
+        .map(|&t| {
+            let (i, s) = segment(times, t);
+            let next = i.saturating_add(1);
+            let span = times.get(next).copied().unwrap_or_default()
+                - times.get(i).copied().unwrap_or_default();
+            let (p0, p1) = (get(points, i), get(points, next));
+            let (m0, m1) = (get(tangents, i), get(tangents, next));
+            let (s2, s3) = (s * s, s * s * s);
+            let h00 = 2.0 * s3 - 3.0 * s2 + 1.0;
+            let h01 = -2.0 * s3 + 3.0 * s2;
+            let h10 = (s3 - 2.0 * s2 + s) * span;
+            let h11 = (s3 - s2) * span;
+            std::array::from_fn(|c| h00 * p0[c] + h01 * p1[c] + h10 * m0[c] + h11 * m1[c])
+        })
+        .collect();
+    (out_t, out_p)
+}
+
+/// Rotation keys sampled at a fixed rate and at every key, `between`
+/// giving the turn a fraction of the way from one key to the next.
+fn resample_rotation(
+    times: &[f32],
+    quats: &[[f32; 4]],
+    between: impl Fn([f32; 4], [f32; 4], f32) -> [f32; 4],
+) -> (Vec<f32>, Vec<[f32; 4]>) {
+    if quats.len() < 2 {
+        return (times.to_vec(), quats.to_vec());
+    }
+    let get = |k: usize| quats.get(k).copied().unwrap_or([0.0, 0.0, 0.0, 1.0]);
+    let out_t = sample_times(times);
+    let out_q = out_t
+        .iter()
+        .map(|&t| {
+            let (i, s) = segment(times, t);
+            normalize4(between(get(i), get(i.saturating_add(1)), s))
+        })
+        .collect();
+    (out_t, out_q)
+}
+
 /// Spec 5.10's squad rule sampled at a fixed rate, since glTF has no squad.
 fn resample_squad(times: &[f32], quats: &[[f32; 4]]) -> (Vec<f32>, Vec<[f32; 4]>) {
-    let (Some(&start), Some(&end)) = (times.first(), times.last()) else {
+    if times.is_empty() {
         return (Vec::new(), Vec::new());
-    };
+    }
     let n = quats.len();
     let corner = |i: usize| -> [f32; 4] {
         let q = quats.get(i).copied().unwrap_or([0.0, 0.0, 0.0, 1.0]);
@@ -197,32 +280,20 @@ fn resample_squad(times: &[f32], quats: &[[f32; 4]]) -> (Vec<f32>, Vec<[f32; 4]>
         mul_q(q, exp_q(sum))
     };
     let corners: Vec<[f32; 4]> = (0..n).map(corner).collect();
-    let mut out_t = Vec::new();
-    let mut out_q = Vec::new();
-    let steps = ((end - start) * RESAMPLE_RATE).ceil().max(1.0) as u32;
-    for step in 0..=steps {
-        let t = (start + step as f32 / RESAMPLE_RATE).min(end);
-        let i = times
-            .windows(2)
-            .position(|w| matches!(w, [a, b] if t >= *a && t <= *b))
-            .unwrap_or(0);
-        let (t0, t1) = (
-            times.get(i).copied().unwrap_or(t),
-            times.get(i.saturating_add(1)).copied().unwrap_or(t),
-        );
-        let s = if t1 > t0 { (t - t0) / (t1 - t0) } else { 0.0 };
-        let get = |v: &[[f32; 4]], k: usize| v.get(k).copied().unwrap_or([0.0, 0.0, 0.0, 1.0]);
-        let q = slerp(
-            slerp(get(quats, i), get(quats, i.saturating_add(1)), s),
-            slerp(get(&corners, i), get(&corners, i.saturating_add(1)), s),
-            2.0 * s * (1.0 - s),
-        );
-        if out_t.last().is_some_and(|&last: &f32| t <= last) {
-            continue;
-        }
-        out_t.push(t);
-        out_q.push(normalize4(q));
-    }
+    let get = |v: &[[f32; 4]], k: usize| v.get(k).copied().unwrap_or([0.0, 0.0, 0.0, 1.0]);
+    let out_t = sample_times(times);
+    let out_q = out_t
+        .iter()
+        .map(|&t| {
+            let (i, s) = segment(times, t);
+            let next = i.saturating_add(1);
+            normalize4(slerp(
+                slerp(get(quats, i), get(quats, next), s),
+                slerp(get(&corners, i), get(&corners, next), s),
+                2.0 * s * (1.0 - s),
+            ))
+        })
+        .collect();
     (out_t, out_q)
 }
 

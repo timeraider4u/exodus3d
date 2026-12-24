@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  checks:
+    name: Linux checks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal \
+            --component rustfmt,clippy --target wasm32-unknown-unknown
+          rustup default 1.100.1
+
+      - name: Install cargo-deny
+        run: cargo install --locked cargo-deny
+
+      - name: Run all checks
+        run: scripts/ci.sh

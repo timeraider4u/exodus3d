@@ -1,0 +1,26 @@
+# Dependency policy, checked by `cargo deny check` (see scripts/ci.sh).
+
+[graph]
+all-features = true
+
+[advisories]
+# Security advisories from the RustSec database fail the check.
+yanked = "deny"
+
+[licenses]
+# Every dependency must allow use in an MIT project.
+allow = ["MIT", "Apache-2.0", "Unicode-3.0"]
+confidence-threshold = 0.9
+
+[licenses.private]
+# The workspace's own crates are MIT and not published.
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

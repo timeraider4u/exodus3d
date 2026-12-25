@@ -2572,6 +2572,7 @@ dependencies = [
  "audio",
  "physics",
  "runtime",
+ "serde_json",
 ]
 
 [[package]]

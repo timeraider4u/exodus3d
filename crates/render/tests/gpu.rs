@@ -349,3 +349,48 @@ fn overlay_images_and_refused_models() {
         "a skin has 129 joints; at most 128 are drawn"
     );
 }
+
+#[test]
+fn textures_are_sampled_and_masked_texels_are_cut_out() {
+    let Some(mut t) = target() else { return };
+    // Left texel opaque red, right texel fully transparent blue.
+    let mut scene = square(false);
+    scene.images.push(scene::Image {
+        name: Some("half".into()),
+        width: 2,
+        height: 1,
+        rgba: vec![255, 0, 0, 255, 0, 0, 255, 0],
+    });
+    scene.meshes[0].primitives[0].uvs = vec![[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]];
+    let nearest = scene::Filter::Nearest;
+    scene.materials[0].texture = Some(scene::TextureRef {
+        image: 0,
+        sampler: scene::Sampler {
+            wrap_u: scene::Wrap::ClampToEdge,
+            wrap_v: scene::Wrap::ClampToEdge,
+            mag: nearest,
+            min: nearest,
+            mipmaps: false,
+        },
+        tex_coord: 0,
+    });
+    scene.materials[0].alpha = scene::AlphaMode::Mask { cutoff: 0.5 };
+    let model = t.renderer.upload_model(&scene).unwrap();
+    let nodes = [Mat4::IDENTITY];
+    let items = [DrawItem {
+        model,
+        nodes: &nodes,
+        world: false,
+    }];
+    let pixels = t.draw(&Frame {
+        camera: camera(),
+        items: &items,
+        ambient: Vec3::ONE,
+        exposure: 1.0,
+        clear_color: Vec3::ZERO,
+        ..Frame::default()
+    });
+    let left = pixel(&pixels, 24, 32);
+    assert!(left[0] > 200 && left[1] < 30 && left[2] < 30, "{left:?}");
+    assert_eq!(pixel(&pixels, 40, 32), [0, 0, 0, 255]);
+}

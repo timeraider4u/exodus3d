@@ -39,7 +39,7 @@ pub use error::SceneError;
 pub use image::Image;
 pub use level::{Level, Model, ModelId, Sky};
 pub use material::{AlphaMode, Filter, Material, Sampler, TextureRef, Wrap};
-pub use mesh::{Mesh, Primitive};
+pub use mesh::{Mesh, Primitive, transformed_box};
 pub use pose::Pose;
 pub use scene::{Light, LightKind, Node, PlacedLight, Scene, Skin};
 pub use transform::Transform;

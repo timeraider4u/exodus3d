@@ -1,4 +1,4 @@
-use glam::Vec3;
+use glam::{Mat4, Vec3};
 
 use crate::error::{SceneError, unsupported};
 
@@ -119,6 +119,24 @@ pub(crate) fn read_primitive(
     })
 }
 
+/// The smallest box around the box from `min` to `max` once `matrix` has
+/// moved it: the box of its eight transformed corners.
+#[must_use]
+pub fn transformed_box(matrix: &Mat4, min: Vec3, max: Vec3) -> (Vec3, Vec3) {
+    (0..8)
+        .map(|i| {
+            matrix.transform_point3(Vec3::new(
+                if i & 1 == 0 { min.x } else { max.x },
+                if i & 2 == 0 { min.y } else { max.y },
+                if i & 4 == 0 { min.z } else { max.z },
+            ))
+        })
+        .fold(
+            (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)),
+            |(lo, hi), p| (lo.min(p), hi.max(p)),
+        )
+}
+
 fn bounds(positions: &[[f32; 3]]) -> (Vec3, Vec3) {
     if positions.is_empty() {
         return (Vec3::ZERO, Vec3::ZERO);
@@ -162,5 +180,19 @@ mod tests {
         assert_eq!(lo, Vec3::new(-1.0, -2.0, 0.0));
         assert_eq!(hi, Vec3::new(1.0, 5.0, 3.0));
         assert_eq!(bounds(&[]), (Vec3::ZERO, Vec3::ZERO));
+    }
+
+    #[test]
+    fn transformed_boxes_hold_every_corner() {
+        let (lo, hi) = (Vec3::new(-1.0, 0.0, -2.0), Vec3::new(1.0, 3.0, 2.0));
+        assert_eq!(transformed_box(&Mat4::IDENTITY, lo, hi), (lo, hi));
+        let moved = Mat4::from_translation(Vec3::new(10.0, 0.0, 0.0));
+        let (a, b) = transformed_box(&moved, lo, hi);
+        assert_eq!((a, b), (lo + Vec3::X * 10.0, hi + Vec3::X * 10.0));
+        // A quarter turn about y swaps the x and z extents.
+        let turned = Mat4::from_rotation_y(std::f32::consts::FRAC_PI_2);
+        let (a, b) = transformed_box(&turned, lo, hi);
+        assert!(a.abs_diff_eq(Vec3::new(-2.0, 0.0, -1.0), 1e-5), "{a}");
+        assert!(b.abs_diff_eq(Vec3::new(2.0, 3.0, 1.0), 1e-5), "{b}");
     }
 }

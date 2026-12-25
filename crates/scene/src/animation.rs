@@ -323,4 +323,32 @@ mod tests {
         assert_eq!(anim.wrap_time(4.0, false), 3.0);
         assert_eq!(anim.wrap_time(-4.0, false), 1.0);
     }
+
+    #[test]
+    fn cubic_rotations_follow_their_keys_and_stay_unit_length() {
+        let quarter = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
+        let none = Quat::from_xyzw(0.0, 0.0, 0.0, 0.0);
+        // Zero tangents: the curve eases between the two keys.
+        let track = Track {
+            times: vec![0.0, 2.0],
+            values: vec![none, Quat::IDENTITY, none, none, quarter, none],
+            interpolation: Interpolation::CubicSpline,
+        };
+        assert_eq!(track.sample(0.0), Some(Quat::IDENTITY));
+        assert_eq!(track.sample(2.0), Some(quarter));
+        let half = track.sample(1.0).unwrap();
+        assert!((half.length() - 1.0).abs() < 1e-6);
+        let expected = Quat::from_rotation_y(std::f32::consts::FRAC_PI_4);
+        assert!(half.abs_diff_eq(expected, 1e-5), "{half}");
+    }
+
+    #[test]
+    fn tracks_need_one_value_per_key_or_three_for_cubic_ones() {
+        assert!(make_track(&[0.0, 1.0], Interpolation::Linear, vec![1.0f32, 2.0]).is_ok());
+        assert!(make_track(&[0.0, 1.0], Interpolation::CubicSpline, vec![0.0f32; 6]).is_ok());
+        let error = make_track(&[0.0, 1.0], Interpolation::CubicSpline, vec![1.0f32, 2.0])
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("key and value counts differ"), "{error}");
+    }
 }

@@ -27,8 +27,9 @@ textures to PNG, of compiled levels and actors to glTF, and of editable levels t
 | `crates/assets` | The one asynchronous interface for loading assets, from disk, the web or memory | Usable |
 | `crates/scene` | Engine-side scene data from `.glb` files: meshes, materials, lights, skins, animations, poses, and level models and entities with typed fields | Usable; `cargo run -p scene --example inspect -- <folder> <file.glb>` prints what it reads |
 | `crates/render` | The renderer on wgpu, within WebGL2 limits: textured meshes, point lights, skinned actors, transparency, fog, a 2D overlay with bitmap-font text | Usable; `cargo run -p render --example snapshot -- <folder> <level.glb> [actor.glb] <out>` renders a level to PNG files |
+| `crates/physics` | Collision on rapier3d: box sweeps and ray tests against a level, doors and lifts at their current place, actor boxes, and a walking character that slides along walls, climbs steps and rides lifts | Usable; `cargo run --release -p physics --example walkcheck -- <folder> <level.glb>` walks a character through a level and reports |
 
-The other engine crates (`physics`, `audio`, `runtime`, `brush`), the editor and the
+The other engine crates (`audio`, `runtime`, `brush`), the editor and the
 example game in `examples/arena` follow in later milestones.
 
 ## Building

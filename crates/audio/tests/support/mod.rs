@@ -1,6 +1,10 @@
 //! A backend that renders the mix into memory, and generated test sounds.
 
-#![allow(dead_code, unreachable_pub)]
+#![allow(
+    dead_code,
+    unreachable_pub,
+    reason = "each test file uses a different part of this module"
+)]
 
 use audio::backend::{Backend, Renderer};
 use audio::{Audio, AudioSettings, Sound};

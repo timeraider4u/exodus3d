@@ -13,7 +13,7 @@ const MAX_STRING: usize = 254;
 /// Reads a motion in binary form (spec 5.5). The motion must fill `data`.
 pub fn parse_binary_motion(data: &[u8]) -> ParseResult<Motion> {
     let mut r = ByteReader::new(data);
-    signature(&mut r, b"MTNB")?;
+    signature(&mut r, *b"MTNB")?;
     version(&mut r, 0xF0)?;
     let at = r.position();
     let packed = r.u32_le()?;
@@ -77,7 +77,7 @@ fn finished(r: &ByteReader<'_>, motion: Motion) -> ParseResult<Motion> {
 
 /// Spec 5.7, binary form: "SBKB", count, block size, offsets, strings.
 pub(crate) fn read_string_list(r: &mut ByteReader<'_>) -> ParseResult<Vec<String>> {
-    signature(r, b"SBKB")?;
+    signature(r, *b"SBKB")?;
     let at = r.position();
     let k = count(r, 4, "strings")?;
     let size = r.u32_le()?;
@@ -104,7 +104,7 @@ pub(crate) fn read_string_list(r: &mut ByteReader<'_>) -> ParseResult<Vec<String
 
 /// Spec 5.9, binary form.
 fn read_events(r: &mut ByteReader<'_>) -> ParseResult<Vec<Event>> {
-    signature(r, b"TKEB")?;
+    signature(r, *b"TKEB")?;
     version(r, 0xF0)?;
     let size = r.u32_le()?;
     let text = r.take(usize::try_from(size).unwrap_or(usize::MAX))?;
@@ -258,15 +258,15 @@ fn count(r: &mut ByteReader<'_>, item: usize, what: &str) -> ParseResult<usize> 
     Ok(n)
 }
 
-fn signature(r: &mut ByteReader<'_>, expected: &[u8; 4]) -> ParseResult<()> {
+fn signature(r: &mut ByteReader<'_>, expected: [u8; 4]) -> ParseResult<()> {
     let at = r.position();
     let found = r.array::<4>()?;
-    if &found != expected {
+    if found != expected {
         return Err(invalid(
             at,
             format!(
                 "expected {:?}, found {:?}",
-                String::from_utf8_lossy(expected),
+                String::from_utf8_lossy(&expected),
                 String::from_utf8_lossy(&found)
             ),
         ));

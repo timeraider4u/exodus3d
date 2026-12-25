@@ -122,15 +122,14 @@ impl<G: Game> Shell<G> {
 
     fn open(&mut self, event_loop: &ActiveEventLoop) -> Result<(), RunError> {
         let (w, h) = self.config.size;
-        #[allow(unused_mut)]
-        let mut attributes = Window::default_attributes()
+        let attributes = Window::default_attributes()
             .with_title(self.config.title.clone())
             .with_inner_size(LogicalSize::new(w, h));
         #[cfg(target_arch = "wasm32")]
-        {
+        let attributes = {
             use winit::platform::web::WindowAttributesExtWebSys;
-            attributes = attributes.with_append(true);
-        }
+            attributes.with_append(true)
+        };
         let window = Arc::new(
             event_loop
                 .create_window(attributes)

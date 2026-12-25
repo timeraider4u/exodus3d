@@ -1,7 +1,10 @@
 //! Builds small `.glb` files for the tests, laid out like the converters'.
 
-// Each test file uses a different part of this module.
-#![allow(dead_code, unreachable_pub)]
+#![allow(
+    dead_code,
+    unreachable_pub,
+    reason = "each test file uses a different part of this module"
+)]
 
 use serde_json::{Value, json};
 

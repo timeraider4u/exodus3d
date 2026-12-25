@@ -63,6 +63,10 @@ fn node(scene: &mut Scene, at: Vec3, parts: Vec<Primitive>, extras: Option<Value
     scene.nodes.len() - 1
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "`node` takes the extras as an `Option`"
+)]
 fn entity(class: &str, pairs: &[(&str, &str)]) -> Option<Value> {
     Some(json!({ "classname": class, "pairs": pairs }))
 }

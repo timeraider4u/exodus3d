@@ -142,7 +142,7 @@ impl Report {
             let c = counts.entry(item.format).or_default();
             match &item.outcome {
                 Outcome::Converted(_, notes) if notes.warnings.is_empty() => {
-                    c.converted = c.converted.saturating_add(1)
+                    c.converted = c.converted.saturating_add(1);
                 }
                 Outcome::Converted(..) => c.with_warnings = c.with_warnings.saturating_add(1),
                 Outcome::Failed(_) => c.failed = c.failed.saturating_add(1),

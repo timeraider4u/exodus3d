@@ -142,6 +142,12 @@ const WAD_ENTRY_LEN: u64 = 32;
 impl Wad2 {
     /// Parses a `WAD2` file. Its textures use the palette stored in it.
     pub fn parse(data: &[u8]) -> ParseResult<Self> {
+        struct Raw {
+            offset: u64,
+            size: u64,
+            kind: u8,
+            name: String,
+        }
         let mut r = ByteReader::new(data);
         if &r.array::<4>()? != b"WAD2" {
             return Err(invalid(0, "not a WAD2 collection: no \"WAD2\" tag"));
@@ -149,12 +155,6 @@ impl Wad2 {
         let count = u64::try_from(count_field(&mut r, "entry count")?).unwrap_or(u64::MAX);
         let dir_at = u64::try_from(count_field(&mut r, "directory offset")?).unwrap_or(u64::MAX);
         let mut dir = r.sub_reader(dir_at, count.saturating_mul(WAD_ENTRY_LEN))?;
-        struct Raw {
-            offset: u64,
-            size: u64,
-            kind: u8,
-            name: String,
-        }
         let mut raw = Vec::new();
         while !dir.at_end() {
             let at = usize::try_from(dir_at)
@@ -199,7 +199,7 @@ impl Wad2 {
         for entry in &raw {
             match entry.kind {
                 WAD_TEXTURE => {
-                    textures.push(read_wad_texture(data, entry.offset, entry.size, &palette)?)
+                    textures.push(read_wad_texture(data, entry.offset, entry.size, &palette)?);
                 }
                 WAD_PALETTE => {}
                 other => skipped.push((entry.name.clone(), other)),

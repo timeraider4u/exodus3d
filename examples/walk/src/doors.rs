@@ -91,6 +91,10 @@ impl Door {
                 } else {
                     self.time = (self.time + dt).min(self.peak);
                 }
+                #[expect(
+                    clippy::float_cmp,
+                    reason = "`min` and `max` above return `peak` itself once it is reached"
+                )]
                 if self.time == self.peak {
                     self.phase = Phase::Peak(0.0);
                 }

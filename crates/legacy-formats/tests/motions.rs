@@ -174,7 +174,7 @@ fn event_problems_are_errors() {
     bad[second..second + 4].copy_from_slice(&99u32.to_le_bytes());
     assert!(fail(&bad).contains("event 1 text"));
     // Event times out of order.
-    let mut bad = good.clone();
+    let mut bad = good;
     bad[count_at + 8..count_at + 12].copy_from_slice(&1.0f32.to_le_bytes());
     assert!(fail(&bad).contains("event times go backwards"));
 }

@@ -11,7 +11,7 @@
 //! build time, the time per update and per box sweep, how often the walker
 //! stood on the ground, and whether it ever left the level's bounds.
 
-#![allow(clippy::print_stdout)]
+#![expect(clippy::print_stdout, reason = "this example reports to the terminal")]
 
 use std::time::Instant;
 

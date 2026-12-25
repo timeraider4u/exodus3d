@@ -17,13 +17,13 @@ Genesis3D code: see [Clean-room rewrite](#clean-room-rewrite).
 
 ## Status
 
-Early work. Milestones 1 to 4 of 8 are in place: the workspace, and the conversion of old
-textures to PNG, and of compiled levels and actors to glTF. Nothing can be played yet. The plan is in [`docs/BRIEF.md`](docs/BRIEF.md).
+Early work. Milestones 1 to 5 of 8 are in place: the workspace, and the conversion of old
+textures to PNG, of compiled levels and actors to glTF, and of editable levels to `.map`. Nothing can be played yet. The plan is in [`docs/BRIEF.md`](docs/BRIEF.md).
 
 | Part | What it does | State |
 |---|---|---|
-| `crates/legacy-formats` | Reads old game files into plain Rust data | Textures, compiled levels, actors, motions |
-| `crates/migrate` | Command-line converter from old files to the new formats | `migrate textures`, `migrate levels`, `migrate actors` |
+| `crates/legacy-formats` | Reads old game files into plain Rust data | Textures, compiled and editable levels, actors, motions |
+| `crates/migrate` | Command-line converter from old files to the new formats | `migrate textures`, `migrate levels`, `migrate actors`, `migrate maps` |
 | `crates/assets` | The one asynchronous interface for loading assets, from disk, the web or memory | Usable |
 
 The engine crates (`scene`, `render`, `physics`, `audio`, `runtime`, `brush`), the editor and the
@@ -72,6 +72,27 @@ its textures, and every motion as a named animation. Motion curves are sampled a
 second, so Blender and other tools play them as spec 5.10 describes. Actors keep the
 coordinates of their files, in which characters stand along +Z (see `docs/SPEC_QUESTIONS.md`
 Q-002).
+
+To convert editable levels (`.3dt`, the old editor's files) to Valve 220 `.map` files, which
+TrenchBroom and other map editors open:
+
+```sh
+cargo run --release -p migrate -- maps path/to/levels -o converted
+```
+
+Subtract and hollow brushes are carried out, since a `.map` has neither, and every face keeps its
+texture alignment. Levels are turned to stand along +Z as map editors expect, without mirroring.
+Each `.map` gets a side file, `.extras.json`, with what a `.map` cannot hold: face and brush
+properties (sky, light, transparency, detail and so on), model motions, groups and compiler
+settings.
+
+To open a converted level in TrenchBroom:
+
+1. Copy `tools/trenchbroom/Exodus3D` into TrenchBroom's `games` folder (on Linux
+   `~/.TrenchBroom/games`).
+2. Convert the level's texture library into a `textures` folder:
+   `migrate textures path/to/gedit.txl -o game/textures` gives `game/textures/gedit/*.png`.
+3. In TrenchBroom's preferences, set the game path of Exodus3D to `game`, then open the `.map`.
 
 To run every check that continuous integration runs:
 

@@ -67,7 +67,7 @@ fn boxes_overlap(a: ([f64; 3], [f64; 3]), b: ([f64; 3], [f64; 3])) -> bool {
 
 /// `piece` minus `cutter`: up to one convex piece per cutter plane. The
 /// faces the cut creates take the cutter's faces, so they show the
-/// cutter's textures.
+/// cutter's textures, as the compiled sample levels do (FN-007).
 pub(crate) fn subtract(piece: &Solid<FaceRef>, cutter: &Solid<FaceRef>) -> Vec<Solid<FaceRef>> {
     let (Some(a), Some(b)) = (piece.bounds(), cutter.bounds()) else {
         return vec![piece.clone()];

@@ -1,0 +1,21 @@
+[package]
+name = "scene"
+description = "Engine-side scene data: meshes, materials, lights, skins, animations and level entities, loaded from glTF binary files."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+assets = { path = "../assets" }
+glam.workspace = true
+gltf.workspace = true
+png.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+pollster.workspace = true
+
+[lints]
+workspace = true

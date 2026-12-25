@@ -25,8 +25,9 @@ textures to PNG, of compiled levels and actors to glTF, and of editable levels t
 | `crates/legacy-formats` | Reads old game files into plain Rust data | Textures, compiled and editable levels, actors, motions |
 | `crates/migrate` | Command-line converter from old files to the new formats | `migrate textures`, `migrate levels`, `migrate actors`, `migrate maps` |
 | `crates/assets` | The one asynchronous interface for loading assets, from disk, the web or memory | Usable |
+| `crates/scene` | Engine-side scene data from `.glb` files: meshes, materials, lights, skins, animations, poses, and level models and entities with typed fields | Usable; `cargo run -p scene --example inspect -- <folder> <file.glb>` prints what it reads |
 
-The engine crates (`scene`, `render`, `physics`, `audio`, `runtime`, `brush`), the editor and the
+The other engine crates (`render`, `physics`, `audio`, `runtime`, `brush`), the editor and the
 example game in `examples/arena` follow in later milestones.
 
 ## Building

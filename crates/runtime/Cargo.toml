@@ -1,0 +1,25 @@
+[package]
+name = "runtime"
+description = "Window, game loop and input: runs a game on winit and the renderer, with a fixed update step, mouse look and asynchronous loading, natively and in browsers."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+render = { path = "../render" }
+scene = { path = "../scene" }
+web-time.workspace = true
+winit.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+web-sys = { workspace = true, features = ["console", "Document", "Element", "HtmlCanvasElement", "Window"] }
+wasm-bindgen.workspace = true
+
+[dev-dependencies]
+assets = { path = "../assets" }
+pollster.workspace = true
+
+[lints]
+workspace = true

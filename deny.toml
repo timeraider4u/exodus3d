@@ -8,8 +8,9 @@ all-features = true
 yanked = "deny"
 
 [licenses]
-# Every dependency must allow use in an MIT project.
-allow = ["MIT", "Apache-2.0", "Unicode-3.0"]
+# Every dependency must allow use in an MIT project. Zlib and ISC are
+# permissive licences of the same kind; wgpu needs crates under them.
+allow = ["MIT", "Apache-2.0", "Unicode-3.0", "Zlib", "ISC"]
 confidence-threshold = 0.9
 
 [licenses.private]

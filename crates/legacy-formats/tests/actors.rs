@@ -180,7 +180,7 @@ fn geometry_problems_are_errors() {
     bad[32..34].copy_from_slice(&0x1000u16.to_le_bytes());
     assert!(fail(&bad).contains("cannot fit"));
     // A triangle count far beyond the bytes left.
-    let mut bad = good.clone();
+    let mut bad = good;
     let at = bad.len() - 14 - 4;
     bad[at..at + 4].copy_from_slice(&1000u32.to_le_bytes());
     assert!(fail(&bad).contains("1000 triangles cannot fit"));

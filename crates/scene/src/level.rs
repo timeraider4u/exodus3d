@@ -179,6 +179,10 @@ mod tests {
         scene.roots.push(scene.nodes.len() - 1);
     }
 
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "`node` takes the extras as an `Option`"
+    )]
     fn entity(class: &str, pairs: &[(&str, &str)]) -> Option<Json> {
         Some(json!({ "classname": class, "pairs": pairs }))
     }

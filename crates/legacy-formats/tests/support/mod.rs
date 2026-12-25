@@ -1,6 +1,10 @@
 //! A small actor body and motion shared by the actor and motion tests.
 
-#![allow(dead_code, unreachable_pub)]
+#![allow(
+    dead_code,
+    unreachable_pub,
+    reason = "each test file uses a different part of this module"
+)]
 
 use legacy_formats::actor::{Body, Bone, Material, Normal, Transform, Triangle, Vertex};
 use legacy_formats::motion::{

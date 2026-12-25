@@ -2,7 +2,11 @@
 //! tests. Where no graphics adapter is available, `target` returns `None`
 //! and the tests are skipped with a note.
 
-#![allow(dead_code, unreachable_pub)]
+#![allow(
+    dead_code,
+    unreachable_pub,
+    reason = "each test file uses a different part of this module"
+)]
 
 use render::{Camera, Frame, Renderer, wgpu};
 use scene::glam::{Mat4, Vec3};

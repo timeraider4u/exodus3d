@@ -111,7 +111,7 @@ fn structure_errors_are_reported() {
             .contains("version 14")
     );
     // Bytes after the end chunk are counted, not an error.
-    let mut long = good.clone();
+    let mut long = good;
     long.extend([0; 3]);
     assert_eq!(Level::parse(&long).unwrap().trailing_bytes, 3);
     // Unreadable motions fail only the motions.

@@ -46,6 +46,7 @@ impl Default for Mix {
 impl Mix {
     /// Clamps each value into its range; values that are not numbers take
     /// their default.
+    #[must_use]
     pub fn clamped(self) -> Self {
         let pick = |v: f32, default: f32, lo: f32, hi: f32| {
             if v.is_nan() { default } else { v.clamp(lo, hi) }
@@ -254,6 +255,10 @@ impl Playing {
 
     /// Changes volume, pan and rate together. Changes glide over 10 ms, so
     /// that they do not click.
+    #[expect(
+        clippy::float_cmp,
+        reason = "only a value that changed at all is sent to the sound device"
+    )]
     pub fn set_mix(&mut self, mix: Mix) {
         let mix = mix.clamped();
         let tween = Tween::default();

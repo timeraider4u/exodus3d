@@ -49,6 +49,18 @@ todo = "warn"
 unimplemented = "warn"
 print_stdout = "warn"
 too_many_lines = "warn"
+# Every exception says why, and is an `#[expect]` that warns once it is no
+# longer needed.
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+float_cmp = "warn"
+redundant_clone = "warn"
+semicolon_if_nothing_returned = "warn"
+items_after_statements = "warn"
+match_same_arms = "warn"
+unnecessary_wraps = "warn"
+trivially_copy_pass_by_ref = "warn"
+return_self_not_must_use = "warn"
 
 [profile.release]
 strip = "debuginfo"

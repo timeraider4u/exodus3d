@@ -9,7 +9,7 @@
 //! centred, panned hard left and hard right, then once more at half and
 //! double rate, and the example reports whether each play ended.
 
-#![allow(clippy::print_stdout)]
+#![expect(clippy::print_stdout, reason = "this example reports to the terminal")]
 
 use std::time::{Duration, Instant};
 

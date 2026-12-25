@@ -9,7 +9,7 @@
 //! middle of its first motion. Paths of the `.glb` files are relative to
 //! the folder.
 
-#![allow(clippy::print_stdout)]
+#![expect(clippy::print_stdout, reason = "this example reports to the terminal")]
 
 use std::path::{Path, PathBuf};
 
@@ -186,7 +186,7 @@ fn save(
     );
     renderer.queue().submit([encoder.finish()]);
     buffer.map_async(wgpu::MapMode::Read, .., |r| {
-        r.expect("the frame could not be read")
+        r.expect("the frame could not be read");
     });
     device.poll(wgpu::PollType::wait_indefinitely())?;
     let pixels = buffer.get_mapped_range(..)?.to_vec();

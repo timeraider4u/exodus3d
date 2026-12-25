@@ -176,6 +176,10 @@ mod tests {
     use clap::CommandFactory;
 
     #[test]
+    #[expect(
+        clippy::float_cmp,
+        reason = "the parsed text and the literal round to the same `f32`"
+    )]
     fn actors_takes_a_scale() {
         let cli = Cli::try_parse_from(["migrate", "actors", "in", "-o", "out", "--scale", "0.02"])
             .unwrap();

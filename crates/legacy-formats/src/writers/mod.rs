@@ -10,7 +10,8 @@
     clippy::expect_used,
     clippy::panic,
     clippy::cast_possible_truncation,
-    missing_docs
+    missing_docs,
+    reason = "test-only writers for trusted input, which may panic on nonsense"
 )]
 
 mod actor;

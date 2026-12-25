@@ -6,7 +6,7 @@
 //!
 //! File paths are relative to the folder.
 
-#![allow(clippy::print_stdout)]
+#![expect(clippy::print_stdout, reason = "this example reports to the terminal")]
 
 use assets::{AssetPath, DiskSource};
 use scene::{Level, Pose};

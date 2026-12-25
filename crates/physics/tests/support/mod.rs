@@ -1,6 +1,10 @@
 //! Builds small levels in memory: solid boxes as world or as models.
 
-#![allow(dead_code, unreachable_pub)]
+#![allow(
+    dead_code,
+    unreachable_pub,
+    reason = "each test file uses a different part of this module"
+)]
 
 use physics::glam::Vec3;
 use scene::{Level, Mesh, Node, Primitive, Scene, Transform};

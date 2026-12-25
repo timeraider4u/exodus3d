@@ -247,6 +247,35 @@ fn overlaps_list_what_a_box_touches() {
 }
 
 #[test]
+fn actors_that_are_not_solid_are_only_overlapped() {
+    let mut world = door_level();
+    let a = world.add_actor(v(4.0, 0.0, 0.0), LO, HI);
+    assert_eq!(world.actor_solid(a), Some(true));
+    assert!(world.set_actor_solid(a, false));
+    assert_eq!(world.actor_solid(a), Some(false));
+    let down = world.ray(v(4.0, 3.0, 0.0), v(4.0, -3.0, 0.0), &Filter::default());
+    assert_eq!(down.unwrap().hit, Hit::World);
+    let sweep = world.sweep_box(
+        v(6.0, 0.5, 0.0),
+        v(4.0, 0.5, 0.0),
+        LO,
+        HI,
+        &Filter::default(),
+    );
+    assert!(sweep.is_none());
+    let pushed = Mat4::from_translation(v(4.0, 0.0, 0.0));
+    assert!(world.model_blockers(ModelId(1), pushed).is_empty());
+    let hits = world.overlaps(v(4.0, 0.5, 0.0), LO, HI, &Filter::default());
+    assert_eq!(hits, vec![Hit::Actor(a)]);
+    // Solid again, it blocks again.
+    assert!(world.set_actor_solid(a, true));
+    assert_eq!(world.model_blockers(ModelId(1), pushed), vec![a]);
+    assert!(world.remove_actor(a));
+    assert!(!world.set_actor_solid(a, false));
+    assert_eq!(world.actor_solid(a), None);
+}
+
+#[test]
 fn models_report_the_actors_they_would_hit() {
     let mut world = door_level();
     let a = world.add_actor(v(4.0, 0.0, 0.0), LO, HI);

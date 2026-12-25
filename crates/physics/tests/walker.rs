@@ -3,7 +3,7 @@
 mod support;
 
 use physics::glam::{Mat4, Vec3};
-use physics::{Hit, Walker, WalkerSettings, World};
+use physics::{Filter, Hit, Walker, WalkerSettings, World};
 use scene::ModelId;
 use support::{LevelBuilder, floor, v};
 
@@ -186,4 +186,20 @@ fn is_stopped_by_another_actor() {
     // The two 0.6 m boxes meet at x = 1.4.
     let p = walker.position;
     assert!(p.x < 1.4 && p.x > 1.39, "{p:?}");
+}
+
+#[test]
+fn walks_through_actors_that_are_not_solid() {
+    let mut w = world(&[]);
+    let s = WalkerSettings::default();
+    // A pickup 2 m ahead: the walker passes through and the contents
+    // query still finds it.
+    let pickup = w.add_actor(v(2.0, 0.0, 0.0), s.min, s.max);
+    w.set_actor_solid(pickup, false);
+    let mut walker = Walker::in_world(&mut w, s, Vec3::ZERO);
+    run(&mut walker, &mut w, v(3.0, 0.0, 0.0), 2.0);
+    assert!(walker.position.x > 5.9, "{:?}", walker.position);
+    let me = walker.actor().map(Filter::skipping).unwrap_or_default();
+    let hits = w.overlaps(v(2.0, 0.0, 0.0), s.min, s.max, &me);
+    assert!(hits.contains(&Hit::Actor(pickup)), "{hits:?}");
 }

@@ -133,10 +133,17 @@ fn contact(point: Vec3, normal: Vec3, fraction: f32, hit: Hit, inside: bool) -> 
 }
 
 impl World {
+    /// Whether a sweep or ray stops at `collider`: the filter accepts it
+    /// and it is solid.
+    fn stops(&self, collider: &Collider, filter: &Filter<'_>) -> bool {
+        hit_of(collider).is_some_and(|h| filter.accepts(h) && self.blocks(h))
+    }
+
     /// Moves the box with corners `position + min` and `position + max`
     /// from `start` to `end` and reports the first contact, or `None` if
     /// the whole move is free (requirement 3.1). The box keeps its axes
-    /// aligned with the world's.
+    /// aligned with the world's. Actors that are not solid are passed
+    /// through, as by rays.
     ///
     /// A box that starts inside something and moves out of it is not
     /// stopped by it, so that a mover pushed into a wall can leave.
@@ -172,7 +179,7 @@ impl World {
         let center = (lo + hi) * 0.5;
         let motion = end - start;
         let shape = Cuboid::new(to_rapier(half.max(Vec3::splat(1e-5))));
-        let accept = |_: ColliderHandle, c: &Collider| hit_of(c).is_some_and(|h| filter.accepts(h));
+        let accept = |_: ColliderHandle, c: &Collider| self.stops(c, filter);
         let query = QueryFilter::default().predicate(&accept);
         let from = Pose::from_translation(to_rapier(start + center));
         let options = ShapeCastOptions {
@@ -205,7 +212,7 @@ impl World {
         if motion.length_squared() == 0.0 {
             return None;
         }
-        let accept = |_: ColliderHandle, c: &Collider| hit_of(c).is_some_and(|h| filter.accepts(h));
+        let accept = |_: ColliderHandle, c: &Collider| self.stops(c, filter);
         let query = QueryFilter::default().predicate(&accept);
         let ray = Ray::new(to_rapier(start), to_rapier(motion));
         let (handle, hit) = self
@@ -224,7 +231,8 @@ impl World {
     }
 
     /// Everything the box with corners `position + min`, `position + max`
-    /// overlaps, each once (the actor part of requirement 3.3).
+    /// overlaps, each once (the actor part of requirement 3.3). Actors that
+    /// are not solid are reported too.
     #[must_use]
     pub fn overlaps(&self, position: Vec3, min: Vec3, max: Vec3, filter: &Filter<'_>) -> Vec<Hit> {
         let (lo, hi) = (min.min(max), min.max(max));

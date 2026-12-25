@@ -1,0 +1,28 @@
+// Entity classes that `migrate maps` writes itself. The level's own
+// classes are shown with default settings.
+
+@SolidClass = worldspawn : "World"
+[
+	mapversion(integer) : "Map version" : 220
+	TextureLib(string) : "Old texture library"
+	SkyAxis(string) : "Sky rotation axis"
+	SkyRotation(string) : "Sky rotation, degrees per minute"
+	SkyDrawScale(string) : "Sky texture scale"
+	SkyLeft(string) : "Sky left texture"
+	SkyRight(string) : "Sky right texture"
+	SkyTop(string) : "Sky top texture"
+	SkyBottom(string) : "Sky bottom texture"
+	SkyFront(string) : "Sky front texture"
+	SkyBack(string) : "Sky back texture"
+]
+
+@SolidClass = func_group : "Brushes with other flags than plain solid"
+[
+	brush_flags(integer) : "Brush flags of the old editor"
+]
+
+@SolidClass = func_model : "A model: brushes that move together"
+[
+	model_id(integer) : "Model id"
+	origin(string) : "The point the model rotates about"
+]

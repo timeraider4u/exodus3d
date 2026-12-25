@@ -174,6 +174,43 @@ fn hermite_tangents(times: &[f32], points: &[[f32; 3]], looped: bool) -> Vec<[f3
     out
 }
 
+/// The value of a translation channel at time `t` (spec 5.10), clamped to
+/// the first and last key.
+pub(crate) fn translation_at(
+    keys: &KeyList<[f32; 3], TranslationInterpolation>,
+    t: f32,
+) -> [f32; 3] {
+    let (times, points) = (&keys.times, &keys.values);
+    let get = |v: &[[f32; 3]], k: usize| v.get(k).copied().unwrap_or_default();
+    if points.len() < 2 {
+        return get(points, 0);
+    }
+    let first = times.first().copied().unwrap_or_default();
+    let last = times.last().copied().unwrap_or_default();
+    let t = t.clamp(first, last);
+    let (i, s) = segment(times, t);
+    let next = i.saturating_add(1);
+    let (p0, p1) = (get(points, i), get(points, next));
+    let (m0, m1) = match keys.interpolation {
+        TranslationInterpolation::Linear => {
+            return std::array::from_fn(|c| p0[c] + (p1[c] - p0[c]) * s);
+        }
+        TranslationInterpolation::Hermite => {
+            let tangents = hermite_tangents(times, points, keys.looped);
+            (get(&tangents, i), get(&tangents, next))
+        }
+        TranslationInterpolation::HermiteZeroTangents => ([0.0; 3], [0.0; 3]),
+    };
+    let span =
+        times.get(next).copied().unwrap_or_default() - times.get(i).copied().unwrap_or_default();
+    let (s2, s3) = (s * s, s * s * s);
+    let h00 = 2.0 * s3 - 3.0 * s2 + 1.0;
+    let h01 = -2.0 * s3 + 3.0 * s2;
+    let h10 = (s3 - 2.0 * s2 + s) * span;
+    let h11 = (s3 - s2) * span;
+    std::array::from_fn(|c| h00 * p0[c] + h01 * p1[c] + h10 * m0[c] + h11 * m1[c])
+}
+
 /// The sample times for a curve through keys at `times`: every key time,
 /// and in between a fixed rate from the first key.
 fn sample_times(times: &[f32]) -> Vec<f32> {
@@ -300,6 +337,34 @@ fn resample_squad(times: &[f32], quats: &[[f32; 4]]) -> (Vec<f32>, Vec<[f32; 4]>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn translation_at_each_interpolation() {
+        let mut keys = KeyList {
+            interpolation: TranslationInterpolation::Linear,
+            looped: false,
+            times: vec![0.0, 2.0, 4.0],
+            values: vec![[0.0; 3], [0.0, 10.0, 0.0], [0.0, 10.0, 20.0]],
+        };
+        assert_eq!(translation_at(&keys, 1.0), [0.0, 5.0, 0.0]);
+        // Before the first and after the last key the ends hold.
+        assert_eq!(translation_at(&keys, -5.0), [0.0; 3]);
+        assert_eq!(translation_at(&keys, 9.0), [0.0, 10.0, 20.0]);
+        keys.interpolation = TranslationInterpolation::HermiteZeroTangents;
+        assert_eq!(translation_at(&keys, 1.0), [0.0, 5.0, 0.0]);
+        assert_eq!(
+            translation_at(&keys, 0.5)[1],
+            10.0 * (3.0 * 0.0625 - 2.0 * 0.015_625)
+        );
+        keys.interpolation = TranslationInterpolation::Hermite;
+        // Keys are hit exactly; between them the curve follows the
+        // central-difference tangents, overshooting the straight line.
+        assert_eq!(translation_at(&keys, 2.0), [0.0, 10.0, 0.0]);
+        assert!(translation_at(&keys, 3.0)[1] > 10.0);
+        keys.values.truncate(1);
+        keys.times.truncate(1);
+        assert_eq!(translation_at(&keys, 3.0), [0.0; 3]);
+    }
 
     #[test]
     fn hermite_tangents_match_the_spec_rule() {

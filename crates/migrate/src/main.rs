@@ -8,6 +8,7 @@ mod animation;
 mod glb;
 mod input;
 mod levels;
+mod maps;
 mod math;
 mod output;
 mod report;
@@ -83,6 +84,19 @@ enum Command {
         #[arg(long, default_value_t = levels::DEFAULT_SCALE)]
         scale: f32,
     },
+    /// Convert editable levels (.3dt) to Valve 220 .map files for map
+    /// editors such as TrenchBroom, each with a side file
+    /// (.extras.json) holding what a .map cannot.
+    Maps {
+        /// A .3dt file, or a folder searched recursively.
+        input: PathBuf,
+        /// Folder for the .map files.
+        #[arg(short, long)]
+        output: PathBuf,
+        /// Replace files that already exist.
+        #[arg(long)]
+        overwrite: bool,
+    },
 }
 
 fn main() -> ExitCode {
@@ -125,6 +139,15 @@ fn main() -> ExitCode {
             output,
             overwrite,
             scale,
+        }),
+        Command::Maps {
+            input,
+            output,
+            overwrite,
+        } => maps::run(&maps::Options {
+            input,
+            output,
+            overwrite,
         }),
     };
     match result {

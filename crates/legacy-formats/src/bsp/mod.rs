@@ -9,8 +9,13 @@ mod chunk;
 mod entities;
 mod parse;
 
+use crate::image::OPAQUE;
 use crate::motion::{ModelMotion, parse_model_motions};
 use crate::{ParseResult, RgbaImage};
+
+/// The palette index that a transparent texture shows as transparent
+/// (spec 4.11).
+const TRANSPARENT_INDEX: u8 = 255;
 
 /// A point or vector, X, Y, Z (spec 4.1: right-handed, +Y up).
 pub type Vec3 = [f32; 3];
@@ -232,12 +237,18 @@ pub mod surface {
     pub const NO_LIGHTMAP: u32 = 0x8000;
 }
 
+/// Bits of [`Texture::flags`] (spec 4.11).
+pub mod texture_flags {
+    /// A sky texture.
+    pub const SKY: u32 = 0x1;
+}
+
 /// A texture (spec 4.11).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Texture {
     /// The name in the texture library the level was built from.
     pub name: String,
-    /// Flags; bit 0 = sky texture.
+    /// Flags, from [`texture_flags`].
     pub flags: u32,
     /// Width in pixels.
     pub width: u32,
@@ -318,7 +329,11 @@ impl Level {
         let mut pixels = Vec::with_capacity(count.checked_mul(4)?);
         for &i in indices {
             let [r, g, b] = palette.get(usize::from(i)).copied().unwrap_or_default();
-            let alpha = if transparent && i == 255 { 0 } else { 255 };
+            let alpha = if transparent && i == TRANSPARENT_INDEX {
+                0
+            } else {
+                OPAQUE
+            };
             pixels.extend_from_slice(&[r, g, b, alpha]);
         }
         RgbaImage::from_pixels(t.width, t.height, pixels)

@@ -13,6 +13,15 @@ use crate::ParseResult;
 use crate::error::invalid;
 
 use keys::{read_events, read_path, read_strings};
+/// The version of motions, events and string lists, text and binary
+/// (spec 5.5–5.9).
+const BLOCK_VERSION: u32 = 0xF0;
+/// The oldest version of a text path (spec 5.10).
+const PATH_VERSION: u32 = 0xF1;
+/// The first version of a text path that stores an interpolation code
+/// after each channel's present flag (spec 5.10).
+const PATH_VERSION_WITH_CODE: u32 = 0xF2;
+
 use text::{Lines, expect_signature, parse_flag, parse_number, split_keyword};
 
 /// One motion: a set of paths, each animating one bone or model.
@@ -202,7 +211,7 @@ pub fn parse_motion_prefix(text: &[u8]) -> ParseResult<(Motion, usize)> {
 }
 
 fn read_motion(lines: &mut Lines<'_>) -> ParseResult<Motion> {
-    expect_signature(lines, "MOTN", 0xF0)?;
+    expect_signature(lines, "MOTN", BLOCK_VERSION)?;
     let mut name = None;
     let mut maintain = None;
     let mut path_count = None;

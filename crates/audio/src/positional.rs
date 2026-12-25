@@ -9,6 +9,16 @@ use crate::Mix;
 /// second (see `docs/SPEC_QUESTIONS.md` Q-003).
 pub const SPEED_OF_SOUND: f32 = 331.0;
 
+/// How many times farther a blocked sound seems (requirement 5.3).
+const BLOCKED_DISTANCE_FACTOR: f32 = 1.5;
+/// The pan of a sound straight to the side; −1 to 1 would be full left to
+/// full right (requirement 5.3).
+const MAX_PAN: f32 = 0.1;
+/// Volume lost per minimum distance beyond the first (requirement 5.3).
+const FALLOFF_PER_STEP: f32 = 0.1;
+/// Beyond this many minimum distances a sound is silent (requirement 5.3).
+const SILENT_BEYOND: f32 = 10.0;
+
 /// Where the listener is and which way it looks.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Listener {
@@ -33,11 +43,11 @@ impl Listener {
         let offset = emitter.position - self.position;
         let mut distance = offset.length();
         if emitter.blocked {
-            distance *= 1.5;
+            distance *= BLOCKED_DISTANCE_FACTOR;
         }
         Mix {
             volume: falloff(distance, emitter.min_distance),
-            pan: 0.1 * self.sine_to(offset),
+            pan: MAX_PAN * self.sine_to(offset),
             rate: (1.0 + emitter.speed / SPEED_OF_SOUND).max(0.0),
         }
         .clamped()
@@ -87,10 +97,13 @@ impl Emitter {
 fn falloff(distance: f32, min_distance: f32) -> f32 {
     if distance <= min_distance {
         1.0
-    } else if min_distance.is_nan() || min_distance <= 0.0 || distance > 10.0 * min_distance {
+    } else if min_distance.is_nan()
+        || min_distance <= 0.0
+        || distance > SILENT_BEYOND * min_distance
+    {
         0.0
     } else {
-        1.0 - 0.1 * (distance - min_distance) / min_distance
+        1.0 - FALLOFF_PER_STEP * (distance - min_distance) / min_distance
     }
 }
 

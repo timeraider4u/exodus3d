@@ -10,6 +10,9 @@ use crate::error::invalid;
 use crate::motion::{Motion, parse_binary_motion};
 use crate::{ByteReader, DecodeNotes, ParseError, ParseResult};
 
+/// The version of the actor header and its geometry (spec 5.2, 5.4).
+const ACTOR_VERSION: u32 = 0xF1;
+
 /// An actor (spec 5.1).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Actor {
@@ -108,10 +111,10 @@ fn parse_header(bytes: &[u8]) -> ParseResult<(bool, usize)> {
         return Err(invalid(0, "the signature is not \"ACTR\""));
     }
     let version = r.u32_le()?;
-    if version != 0xF1 {
+    if version != ACTOR_VERSION {
         return Err(invalid(
             4,
-            format!("version 0x{version:X}, only 0xF1 is known"),
+            format!("version 0x{version:X}, only 0x{ACTOR_VERSION:X} is known"),
         ));
     }
     let has_body = match r.i32_le()? {

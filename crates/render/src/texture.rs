@@ -6,6 +6,9 @@ use scene::{Filter, Sampler, Wrap};
 
 use crate::mips;
 
+/// One white, fully opaque RGBA8 pixel.
+pub(crate) const OPAQUE_WHITE: [u8; 4] = [255; 4];
+
 /// Uploads an RGBA8 sRGB image with its mip levels (or only the base level
 /// when `mipmaps` is false). Images larger than the device allows are
 /// replaced by their largest mip level that fits.
@@ -30,7 +33,7 @@ pub(crate) fn upload(
     };
     levels.retain(|(w, h, _)| *w <= max && *h <= max);
     if levels.is_empty() {
-        levels.push((1, 1, vec![255; 4]));
+        levels.push((1, 1, OPAQUE_WHITE.to_vec()));
     }
     let (w, h, _) = levels[0];
     let texture = device.create_texture(&wgpu::TextureDescriptor {

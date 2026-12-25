@@ -1,6 +1,7 @@
 //! The engine's native bitmap, "GeBm" (spec 3.2).
 
 use crate::error::invalid;
+use crate::image::{OPAQUE_BLACK, PALETTE_COLORS};
 use crate::pixel::{PixelFormat, UnsupportedFormat};
 use crate::{ByteReader, DecodeNotes, ParseError, ParseResult, RgbaImage};
 
@@ -216,7 +217,7 @@ impl Bitmap {
                     Some(&entry) => entry,
                     None => {
                         bad_indices = bad_indices.saturating_add(1);
-                        [0, 0, 0, 255]
+                        OPAQUE_BLACK
                     }
                 }
             } else {

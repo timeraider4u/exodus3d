@@ -5,11 +5,14 @@ use crate::ParseResult;
 use crate::error::invalid;
 
 use super::text::{Lines, expect_signature, first_float, floats, parse_flag, parse_number};
-use super::{Event, KeyList, Path, RotationInterpolation, TranslationInterpolation, hinge};
+use super::{
+    BLOCK_VERSION, Event, KeyList, PATH_VERSION, PATH_VERSION_WITH_CODE, Path,
+    RotationInterpolation, TranslationInterpolation, hinge,
+};
 
 /// Spec 5.9, text form.
 pub(super) fn read_events(lines: &mut Lines<'_>) -> ParseResult<Vec<Event>> {
-    expect_signature(lines, "TKEV", 0xF0)?;
+    expect_signature(lines, "TKEV", BLOCK_VERSION)?;
     let _data_size = lines.keyword_count("DataSize")?;
     let count = lines.keyword_count("TimeKeys")?;
     let mut events = Vec::new();
@@ -24,7 +27,7 @@ pub(super) fn read_events(lines: &mut Lines<'_>) -> ParseResult<Vec<Event>> {
 
 /// Spec 5.7, text form.
 pub(super) fn read_strings(lines: &mut Lines<'_>) -> ParseResult<Vec<String>> {
-    expect_signature(lines, "SBLK", 0xF0)?;
+    expect_signature(lines, "SBLK", BLOCK_VERSION)?;
     let count = lines.keyword_count("Strings")?;
     let mut strings = Vec::new();
     for _ in 0..count {
@@ -36,9 +39,9 @@ pub(super) fn read_strings(lines: &mut Lines<'_>) -> ParseResult<Vec<String>> {
 
 /// Spec 5.10, text path.
 pub(super) fn read_path(lines: &mut Lines<'_>) -> ParseResult<Path> {
-    let version = expect_signature(lines, "PATH", 0xF1)?;
+    let version = expect_signature(lines, "PATH", PATH_VERSION)?;
     // Version 0.F1 has no code after the present flag (spec 5.10).
-    let has_code = version >= 0xF2;
+    let has_code = version >= PATH_VERSION_WITH_CODE;
     let mut path = Path::default();
 
     let (at, rest) = lines.keyword_value("Rotation")?;

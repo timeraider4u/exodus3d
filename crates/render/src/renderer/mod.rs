@@ -1,10 +1,11 @@
+use crate::color::linear_to_srgb;
 use crate::frame::{Frame, FrameStats};
 use crate::gpu::RenderError;
 use crate::model::{GpuModel, Uploader};
-use crate::overlay::debug_font_rgba;
+use crate::overlay::debug_font_image;
 use crate::overlay_gpu::{OverlayGpu, OverlayTarget};
 use crate::pipeline::{DRAW_SIZE, FRAME_SIZE, JOINTS_SIZE, Layouts, PipelineKey, Pipelines};
-use crate::texture::{self, Samplers};
+use crate::texture::{self, OPAQUE_WHITE, Samplers};
 
 mod blocks;
 mod collect;
@@ -12,6 +13,11 @@ mod uniforms;
 
 use blocks::{Blocks, uniform_buffer};
 use collect::Record;
+
+/// Draw blocks the uniform buffer holds at first; it grows when needed.
+const INITIAL_DRAWS: u64 = 64;
+/// Joint blocks the uniform buffer holds at first; it grows when needed.
+const INITIAL_JOINT_BLOCKS: u64 = 4;
 
 /// Refers to a model uploaded with [`Renderer::upload_model`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -59,7 +65,7 @@ impl Renderer {
     ) -> Self {
         let layouts = Layouts::new(&device);
         let pipelines = Pipelines::new(&device, &layouts, color_format);
-        let white = texture::upload(&device, &queue, Some("white"), 1, 1, &[255; 4], false);
+        let white = texture::upload(&device, &queue, Some("white"), 1, 1, &OPAQUE_WHITE, false);
         let frame_buffer = uniform_buffer(&device, "frame", FRAME_SIZE);
         let frame_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("frame"),
@@ -74,8 +80,8 @@ impl Renderer {
             &device,
             &layouts,
             DRAW_SIZE.div_ceil(alignment) * alignment,
-            64,
-            4,
+            INITIAL_DRAWS,
+            INITIAL_JOINT_BLOCKS,
         );
         let overlay = OverlayGpu::new(&device, color_format);
         let mut renderer = Self {
@@ -99,16 +105,10 @@ impl Renderer {
             name: None,
             width: 1,
             height: 1,
-            rgba: vec![255; 4],
+            rgba: OPAQUE_WHITE.to_vec(),
         };
         renderer.upload_image(&white_image, false);
-        let font = scene::Image {
-            name: None,
-            width: 128,
-            height: 64,
-            rgba: debug_font_rgba(),
-        };
-        renderer.upload_image(&font, false);
+        renderer.upload_image(&debug_font_image(), false);
         renderer
     }
 
@@ -316,27 +316,5 @@ impl Renderer {
             stats.draws += 1;
             stats.triangles += u64::from(chunk.count / 3);
         }
-    }
-}
-
-fn linear_to_srgb(v: f32) -> f32 {
-    if v <= 0.003_130_8 {
-        v * 12.92
-    } else {
-        1.055 * v.powf(1.0 / 2.4) - 0.055
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::linear_to_srgb;
-
-    #[test]
-    fn srgb_encoding_has_a_linear_toe_and_keeps_its_ends() {
-        assert_eq!(linear_to_srgb(0.0), 0.0);
-        assert!((linear_to_srgb(1.0) - 1.0).abs() < 1e-6);
-        assert!((linear_to_srgb(0.002) - 0.002 * 12.92).abs() < 1e-7);
-        // Mid grey: 0.214 linear is about 0.5 in sRGB.
-        assert!((linear_to_srgb(0.214) - 0.5).abs() < 2e-3);
     }
 }

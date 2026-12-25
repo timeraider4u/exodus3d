@@ -100,6 +100,15 @@ fn with_trailing(mut notes: DecodeNotes, trailing: usize) -> DecodeNotes {
     notes
 }
 
+/// ITU-R BT.601 luma weights of red, green and blue, in thousandths.
+const LUMA_RED: u32 = 299;
+/// See [`LUMA_RED`].
+const LUMA_GREEN: u32 = 587;
+/// See [`LUMA_RED`].
+const LUMA_BLUE: u32 = 114;
+/// The luma weights add up to this.
+const LUMA_SCALE: u32 = LUMA_RED + LUMA_GREEN + LUMA_BLUE;
+
 /// Sets the alpha of `image` from the grey level of `mask`. Returns how many
 /// mask pixels are not grey, whose brightness is used instead.
 fn apply_grey_mask(image: &mut RgbaImage, mask: &RgbaImage) -> usize {
@@ -116,7 +125,11 @@ fn apply_grey_mask(image: &mut RgbaImage, mask: &RgbaImage) -> usize {
             r
         } else {
             not_grey = not_grey.saturating_add(1);
-            let luma = (u32::from(r) * 299 + u32::from(g) * 587 + u32::from(b) * 114 + 500) / 1000;
+            let luma = (u32::from(r) * LUMA_RED
+                + u32::from(g) * LUMA_GREEN
+                + u32::from(b) * LUMA_BLUE
+                + LUMA_SCALE / 2)
+                / LUMA_SCALE;
             u8::try_from(luma).unwrap_or(u8::MAX)
         };
     }

@@ -22,6 +22,7 @@
 
 mod camera;
 mod chunk;
+mod color;
 mod frame;
 mod gpu;
 mod lights;

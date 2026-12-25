@@ -82,3 +82,25 @@ that number reaches the speakers.
 - Until answered: volume is an amplitude factor (`crates/audio/src/mixer.rs`,
   20 × log10 of the volume), and the level walker uses *m* = 1 m for door
   sounds, so they are silent beyond 10 m.
+
+## Q-005: The "light" value of a light entity that has none (spec 4.17, 7.2)
+
+Spec 4.17 lists "light" (intensity) as a key of light entities, but not what
+the compiler uses when an entity leaves it out. The table of built-in classes
+in spec 7.2 gives "light 150" as the editor's default for "light" and
+"spotlight", marked [U defaults]. Separately, 300 is the usual light of a
+face that is a light source (spec 4.7, 6.6a), which is a different value.
+
+1. Is 150 the value the compiler uses for a light entity without a "light"
+   key, or only the value the editor puts into a new entity?
+2. Is the default the same for "spotlight"?
+
+- Samples: not checked. A sample entity that carries its own "light" value
+  does not settle the default.
+- Why it matters: the converter sets the glTF light's range from this value
+  (range = light × scale), and its intensity from the square of the range.
+  So 300 instead of 150 gives twice the range and four times the intensity.
+- Until answered: a light entity without a valid "light" value (missing,
+  not a number, or not above 0) gets 300 (`DEFAULT_LIGHT` in
+  `crates/migrate/src/levels/entities.rs`). The value used is kept in the
+  light's `extras`.

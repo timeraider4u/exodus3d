@@ -5,6 +5,15 @@ use scene::glam::Vec3;
 use crate::query::{Contact, Filter, Hit};
 use crate::world::{ActorId, World};
 
+/// Skins of room kept when the walker looks for a floor: how far the box
+/// is narrowed on each side, and how far below a step it reaches.
+const FLOOR_SKINS: f32 = 4.0;
+/// The part of a skin that a slide leans away from a surface it touches.
+const LEAN_SKINS: f32 = 0.25;
+/// How much further, in metres, a step-up must get than a plain slide to
+/// be kept.
+const STEP_GAIN: f32 = 1e-4;
+
 /// How a [`Walker`] is shaped and moves. Lengths are in metres.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WalkerSettings {
@@ -149,7 +158,7 @@ impl Walker {
     /// met first.
     fn floor_below(&self, world: &World, position: Vec3, reach: f32) -> Option<(Vec3, Contact)> {
         let s = &self.settings;
-        let inset = Vec3::new(s.skin * 4.0, 0.0, s.skin * 4.0);
+        let inset = Vec3::new(s.skin * FLOOR_SKINS, 0.0, s.skin * FLOOR_SKINS);
         let narrow = (s.min.min(s.max) + inset, s.max.max(s.min) - inset);
         let (end, contact) = self.advance_box(world, position, Vec3::NEG_Y * reach, narrow);
         contact
@@ -202,7 +211,7 @@ impl Walker {
             // A move along a surface closer than the skin can read as one
             // into it, since contact normals carry rounding noise; leaning
             // a little away keeps the next sweep from stopping at once.
-            remaining += away * (self.settings.skin * 0.25);
+            remaining += away * (self.settings.skin * LEAN_SKINS);
             planes.push(normal);
         }
         Slide {
@@ -222,10 +231,12 @@ impl Walker {
         let (raised, _) = self.advance(world, start, lift);
         let flat = Vec3::new(motion.x, 0.0, motion.z);
         let moved = self.slide(world, raised, flat, grounded).end;
-        let drop = raised.y - start.y + self.settings.skin * 4.0;
+        let drop = raised.y - start.y + self.settings.skin * FLOOR_SKINS;
         let horizontal = |p: Vec3| Vec3::new(p.x - start.x, 0.0, p.z - start.z).length();
         match self.floor_below(world, moved, drop) {
-            Some((settled, _)) if horizontal(settled) > horizontal(plain.end) + 1e-4 => settled,
+            Some((settled, _)) if horizontal(settled) > horizontal(plain.end) + STEP_GAIN => {
+                settled
+            }
             _ => plain.end,
         }
     }
@@ -264,7 +275,7 @@ impl Walker {
         }
         if ground.is_none() && self.velocity.y <= 0.0 {
             ground = self
-                .floor_below(world, end, self.settings.skin * 4.0)
+                .floor_below(world, end, self.settings.skin * FLOOR_SKINS)
                 .map(|(_, floor)| floor);
         }
         if dt > 0.0 {

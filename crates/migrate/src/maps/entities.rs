@@ -47,7 +47,8 @@ pub(crate) fn flag_words(flags: u32) -> String {
         if flags & (1 << bit) != 0 {
             words.push(match FLAG_NAMES.get(bit as usize) {
                 Some(name) => (*name).to_owned(),
-                None => format!("user{}", bit - 15),
+                // The first bit past the names is "user1".
+                None => format!("user{}", bit as usize + 1 - FLAG_NAMES.len()),
             });
         }
     }
@@ -351,7 +352,8 @@ fn source_normal(face: &legacy_formats::editable::Face) -> Option<V3> {
 
 /// FNV-1a, 64 bits: stable across versions and platforms.
 pub(crate) fn fingerprint(text: &str) -> u64 {
-    text.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| {
-        (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3)
-    })
+    const OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
+    const PRIME: u64 = 0x0000_0100_0000_01b3;
+    text.bytes()
+        .fold(OFFSET_BASIS, |h, b| (h ^ u64::from(b)).wrapping_mul(PRIME))
 }

@@ -5,7 +5,10 @@ use crate::error::invalid;
 use crate::image::decode_windows_1252;
 use crate::{ByteReader, ParseResult};
 
-use super::{Event, KeyList, Motion, Path, RotationInterpolation, TranslationInterpolation, hinge};
+use super::{
+    BLOCK_VERSION, Event, KeyList, Motion, Path, RotationInterpolation, TranslationInterpolation,
+    hinge,
+};
 
 /// The longest string in a string list (spec 5.7).
 const MAX_STRING: usize = 254;
@@ -14,7 +17,7 @@ const MAX_STRING: usize = 254;
 pub fn parse_binary_motion(data: &[u8]) -> ParseResult<Motion> {
     let mut r = ByteReader::new(data);
     signature(&mut r, *b"MTNB")?;
-    version(&mut r, 0xF0)?;
+    version(&mut r, BLOCK_VERSION)?;
     let at = r.position();
     let packed = r.u32_le()?;
     let name_length = usize::try_from(packed & 0xFFFF).unwrap_or(usize::MAX);
@@ -105,7 +108,7 @@ pub(crate) fn read_string_list(r: &mut ByteReader<'_>) -> ParseResult<Vec<String
 /// Spec 5.9, binary form.
 fn read_events(r: &mut ByteReader<'_>) -> ParseResult<Vec<Event>> {
     signature(r, *b"TKEB")?;
-    version(r, 0xF0)?;
+    version(r, BLOCK_VERSION)?;
     let size = r.u32_le()?;
     let text = r.take(usize::try_from(size).unwrap_or(usize::MAX))?;
     let at = r.position();

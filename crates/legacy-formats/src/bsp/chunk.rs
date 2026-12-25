@@ -2,6 +2,7 @@
 //! chunk elements share.
 
 use crate::error::invalid;
+use crate::image::RGB_PALETTE_BYTES;
 use crate::{ByteReader, ParseError, ParseResult};
 
 use super::{Child, Vec3};
@@ -58,7 +59,7 @@ pub(super) const TABLE: [(i32, u32, &str); 25] = [
     (LIGHT_DATA, 1, "light data"),
     (VISIBILITY, 1, "visibility data"),
     (SKY, 44, "sky settings"),
-    (PALETTES, 768, "palettes"),
+    (PALETTES, RGB_PALETTE_BYTES as u32, "palettes"),
     (MOTIONS, 1, "model motions"),
 ];
 

@@ -108,10 +108,13 @@ impl Body {
             return Err(invalid(0, "the signature is not \"BOD^\""));
         }
         let version = r.u32_le()?;
-        if version != 0xF1 {
+        if version != super::ACTOR_VERSION {
             return Err(invalid(
                 4,
-                format!("version 0x{version:X}, only 0xF1 is known"),
+                format!(
+                    "version 0x{version:X}, only 0x{:X} is known",
+                    super::ACTOR_VERSION
+                ),
             ));
         }
         // Spec 5.4: the stored overall box is not valid; it is skipped.

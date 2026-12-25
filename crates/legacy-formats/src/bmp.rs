@@ -1,6 +1,7 @@
 //! Windows bitmaps (`.bmp`), in the subset the engine accepts (spec 3.4).
 
 use crate::error::invalid;
+use crate::image::{OPAQUE, OPAQUE_BLACK, PALETTE_COLORS};
 use crate::{ByteReader, DecodeNotes, ParseResult, RgbaImage};
 
 /// File header size in bytes (spec 3.4).
@@ -173,15 +174,16 @@ impl Header {
         // Spec 3.4: extra header bytes beyond 40 are skipped; the colour
         // table follows the header.
         let table_at = FILE_HEADER_LEN.saturating_add(u64::from(self.info_len));
+        let most = PALETTE_COLORS as u32;
         let count = if self.colours_used == 0 {
-            256
+            most
         } else {
             self.colours_used
         };
-        if count > 256 {
+        if count > most {
             return Err(invalid(
                 self.info_at.saturating_add(32),
-                format!("{count} colours in the colour table, at most 256 allowed"),
+                format!("{count} colours in the colour table, at most {most} allowed"),
             ));
         }
         let table = r.slice_at(table_at, u64::from(count).saturating_mul(4))?;
@@ -221,10 +223,10 @@ fn decode_rows<'a>(
                 for &index in row.iter().take(width_px) {
                     out.indices.push(index);
                     match palette.get(usize::from(index)) {
-                        Some(&[cr, cg, cb]) => out.pixels.extend_from_slice(&[cr, cg, cb, 255]),
+                        Some(&[cr, cg, cb]) => out.pixels.extend_from_slice(&[cr, cg, cb, OPAQUE]),
                         None => {
                             out.bad_indices = out.bad_indices.saturating_add(1);
-                            out.pixels.extend_from_slice(&[0, 0, 0, 255]);
+                            out.pixels.extend_from_slice(&OPAQUE_BLACK);
                         }
                     }
                 }

@@ -1,10 +1,19 @@
 //! Drawing the overlay's quads.
 
-use crate::overlay::{Overlay, srgb_to_linear};
+use crate::color::srgb_to_linear;
+use crate::overlay::Overlay;
 use crate::pipeline::texture_entries;
 
 /// Bytes per overlay vertex: pixel position, uv, colour.
 const VERTEX_SIZE: u64 = 8 + 8 + 16;
+/// Bytes of the overlay's uniform: target width and height, whether to
+/// encode sRGB, and one float of padding.
+const UNIFORM_SIZE: u64 = 16;
+/// Vertices the vertex buffer holds at first; it grows when needed.
+const INITIAL_VERTICES: u64 = 256;
+/// The corners of a quad, top left, top right, bottom left, bottom right,
+/// as the two triangles that draw it.
+const QUAD_TRIANGLES: [usize; 6] = [0, 2, 1, 1, 2, 3];
 
 /// Where an overlay is drawn: a view `size` pixels large, and whether the
 /// shader must encode sRGB itself.
@@ -34,7 +43,7 @@ impl OverlayGpu {
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
-                    min_binding_size: wgpu::BufferSize::new(16),
+                    min_binding_size: wgpu::BufferSize::new(UNIFORM_SIZE),
                 },
                 count: None,
             }],
@@ -84,7 +93,7 @@ impl OverlayGpu {
         });
         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("overlay"),
-            size: 16,
+            size: UNIFORM_SIZE,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -101,7 +110,7 @@ impl OverlayGpu {
             image_layout,
             uniform,
             uniform_group,
-            vertices: vertex_buffer(device, 256),
+            vertices: vertex_buffer(device, INITIAL_VERTICES),
             staging: Vec::new(),
         }
     }
@@ -145,7 +154,7 @@ impl OverlayGpu {
                 (x, y + h, u0, v1),
                 (x + w, y + h, u1, v1),
             ];
-            for i in [0, 2, 1, 1, 2, 3] {
+            for i in QUAD_TRIANGLES {
                 let (px, py, u, v) = corners[i];
                 self.staging.extend(bytemuck::cast_slice(&[px, py, u, v]));
                 self.staging.extend(bytemuck::cast_slice(&color));
@@ -183,7 +192,8 @@ impl OverlayGpu {
                 .map_or(quads.len(), |n| start + n);
             if let Some(Some(group)) = images.get(image.0) {
                 pass.set_bind_group(1, group, &[]);
-                pass.draw((start * 6) as u32..(end * 6) as u32, 0..1);
+                let per_quad = QUAD_TRIANGLES.len();
+                pass.draw((start * per_quad) as u32..(end * per_quad) as u32, 0..1);
             }
             start = end;
         }

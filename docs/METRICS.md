@@ -1,12 +1,12 @@
 # Metrics
 
-Status: after milestone 4 (actors). Measured 2026-12-24 at commit `d385bfc`.
+Status: after milestone 5 (editable levels). Measured 2026-12-25 at commit `4b15bec`.
 
 The figures for the original Genesis3D 1.x code come from session 1's
 [`spec/METRICS.md`](spec/METRICS.md). Line counts show size, not quality. The new engine relies on
 external crates for much of its work, and their code is not counted in its lines. At this stage
-the new code is the workspace and the conversion of textures, compiled levels and actors: it has no
-renderer, editor or game yet.
+the new code is the workspace and the conversion of textures, compiled levels, actors and editable
+levels: it has no renderer, editor or game yet.
 
 ## 1. How it was measured
 
@@ -28,46 +28,47 @@ renderer, editor or game yet.
 | Part | `.rs` files | Code | Comment | Blank |
 |---|---|---|---|---|
 | `assets` | 8 | 326 | 54 | 48 |
-| `legacy-formats` | 30 | 6 164 | 762 | 443 |
-| `migrate` | 25 | 4 372 | 399 | 339 |
-| **All Rust in `crates/`** | **63** | **10 862** | **1 215** | **830** |
+| `legacy-formats` | 36 | 7 404 | 918 | 532 |
+| `migrate` | 33 | 6 154 | 602 | 463 |
+| **All Rust in `crates/`** | **77** | **13 884** | **1 574** | **1 043** |
 
 | Group | `.rs` files | Code | Comment | Blank |
 |---|---|---|---|---|
 | Engine | 8 | 326 | 54 | 48 |
-| Migration tools | 55 | 10 536 | 1 161 | 782 |
+| Migration tools | 69 | 13 558 | 1 520 | 995 |
 | Editor | — | — | — | — |
 | Other tools | — | — | — | — |
 | Example game | — | — | — | — |
 
-The 7 fuzz targets in `fuzz/` (79 code lines) are outside `crates/` and appear only in section 4.
+The 8 fuzz targets in `fuzz/` (84 code lines) are outside `crates/` and appear only in section 4.
 The migration tools' figures include their tests and the test-only file writers.
 
 ## 3. Tests
 
-- **Test functions:** 125, plus 7 fuzz targets.
-- **Separate test files** (`tests/` folders): 11 files, with 1 878 code, 99 comment and 137 blank lines.
-- **Inline test modules** (`#[cfg(test)]`) are in 18 source files. cloc cannot separate their lines,
+- **Test functions:** 145, plus 8 fuzz targets.
+- **Separate test files** (`tests/` folders): 13 files, with 2 329 code, 110 comment and 159 blank lines.
+- **Inline test modules** (`#[cfg(test)]`) are in 21 source files. cloc cannot separate their lines,
   so they are counted as code in section 2.
 - **Fuzzing** (2026-12-24, 5 minutes per target, local): about 202 million inputs over the 6
   targets, no crash. The motion target found a slow, quadratic case, which is fixed. After the
   refactoring, the level and motion targets ran 1 minute each again (13 million and 2 million
   inputs), no crash. The new actor target ran 2 minutes from two sample actors (480 000 inputs,
-  larger than the others'), no crash.
-- **Line coverage** (`cargo llvm-cov`, all tests): 97.6% (96.7% at `6b992f3`, 89.6% at `2dd1a25`). What is
+  larger than the others'), no crash. The editable-level target (2026-12-25) ran 5 minutes from
+  the two sample levels (18 000 inputs of up to 1.4 MB each), no crash.
+- **Line coverage** (`cargo llvm-cov`, all tests): 97.8% (97.6% at `d385bfc`, 96.7% at `6b992f3`, 89.6% at `2dd1a25`). What is
   left is mostly checks that cannot fail, kept because the parsers may not panic.
 
 ## 4. All files
 
 | Language | Files | Code | Comment | Blank | What it is |
 |---|---|---|---|---|---|
-| Rust | 70 | 10 941 | 1 223 | 844 | Section 2, plus the fuzz targets |
-| Markdown | 12 | 2 906 | 0 | 870 | Documentation, including the 5 session 1 documents in `docs/spec/` |
+| Rust | 85 | 13 968 | 1 583 | 1 059 | Section 2, plus the fuzz targets |
+| Markdown | 12 | 3 018 | 0 | 886 | Documentation, including the 5 session 1 documents in `docs/spec/` |
 | Bourne Shell | 6 | 229 | 30 | 36 | `scripts/`: checks, metrics, fuzzing and the sample run |
-| TOML | 8 | 162 | 11 | 33 | Cargo manifests, formatter, lint, dependency and coverage settings |
+| TOML | 8 | 167 | 11 | 34 | Cargo manifests, formatter, lint, dependency and coverage settings |
 | YAML | 2 | 57 | 2 | 13 | CI workflow and Codecov settings |
 | JSON | 1 | 47 | 0 | 0 | Renovate settings |
-| **All** | **99** | **14 342** | **1 266** | **1 796** | |
+| **All** | **114** | **17 486** | **1 626** | **2 028** | |
 
 ## 5. Dependencies, unsafe code and program sizes
 
@@ -79,7 +80,7 @@ The migration tools' figures include their tests and the test-only file writers.
 | Packages built for Linux (`x86_64-unknown-linux-gnu`) | 37 |
 | Packages built for browsers (`wasm32-unknown-unknown`) | 51 |
 | Lines using `unsafe` in workspace code | 0 (forbidden in the workspace lints) |
-| `migrate` release program | 2 313 944 bytes |
+| `migrate` release program | 2 563 792 bytes |
 | Browser download | Not measured yet: there is no browser program before milestone 6 |
 
 All external dependencies are licensed MIT or Apache-2.0; `libfuzzer-sys` adds NCSA. `cargo deny`
@@ -153,17 +154,37 @@ listed in the report but is not a warning.
 - Not written: the actors' placement in the world, which the files do not hold (SPEC_QUESTIONS
   Q-002). The sample actors have one detail level each, so nothing was dropped.
 
+**Editable levels** (`migrate maps`, the same samples):
+
+| Level | Brushes in the `.3dt` (simple) | Subtract brushes | Brushes written | Faces written | Entities written | `.map` size | Side file |
+|---|---|---|---|---|---|---|---|
+| `genvs.3dt` | 546 | 172 | 1 250 | 7 511 | 522 | 1 109 220 bytes | 2 322 146 bytes |
+| `genvs2.3dt` | 481 | 87 | 1 166 | 7 069 | 505 | 1 047 945 bytes | 2 241 501 bytes |
+
+- Both convert in about 4 seconds together. The only warning: `genvs.3dt` uses 2 textures that its
+  library lacks ("grass3" and "sky"; spec 6.17 lists the same).
+- More brushes are written than read because subtract and hollow brushes are carried out: each cut
+  splits a brush into convex pieces. The entities are the level's own, plus worldspawn, one
+  `func_group` per brush-flag value (5 and 3) and one `func_model` per model (16 and 59).
+- Geometry check against the compiled level of the same name (FN-007): of 6 040 and 5 589 drawn
+  compiled faces, 5 924 (98.1%) and 5 478 (98.0%) lie on a converted face facing the same way, with
+  the same texture and the same texture coordinates. Another 58 and 81 are the back sides that the
+  compiler adds to see-through and empty brushes. The rest, under 1%, are places where the compiled
+  files were built from an earlier state of the levels, or touch coplanar faces.
+- TrenchBroom 2026.2 opens both files with the configuration in `tools/trenchbroom`, without load
+  warnings: 1 440 and 1 349 objects, textured, standing upright.
+
 ## 7. Old and new side by side
 
 The old figures are from session 1, measured on 2026-12-23. "Once" counts identical files once.
 
-| Measure | Genesis3D 1.x | exodus3d at `d385bfc` |
+| Measure | Genesis3D 1.x | exodus3d at `4b15bec` |
 |---|---|---|
 | Engine: files | 470 (all languages, once; holds two separately evolved engine branches) | 8 `.rs` |
 | Engine: code lines | 105 000–120 000 for one copy (**estimate**, C, C++ and headers) | 326 |
 | Engine: comment lines | 31 538 (C, C++ and headers, both branches, once) | 54 |
 | Tools: code lines | 215 904 (editor, level compiler, actor and texture tools; C, C++ and headers, once) | 0: no editor or tools yet |
-| Migration tools: code lines | No counterpart | 10 536, of which about 3 900 are tests and test-file writers |
+| Migration tools: code lines | No counterpart | 13 558, of which about 4 900 are tests and test-file writers |
 | Sample game: code lines | 27 103 (GTest, C++ and headers) | 0: `examples/arena` comes in milestone 6 |
 | Languages | C, C++, headers, one assembler file, plus IDL, Windows resource scripts, HTML help and MSBuild project files | Rust, plus shell scripts, TOML, YAML, JSON and Markdown |
 | Dependencies | Bundled third-party code: DirectX 8.1 SDK headers, zziplib, FreeImage and others, 147 499 code lines (once) | External crates, not bundled: 9 direct, 59 in total; their lines are not counted |
@@ -172,7 +193,7 @@ The old figures are from session 1, measured on 2026-12-23. "Once" counts identi
 
 - **Old only:** the assembler file, the Windows resource scripts and HTML help, and bundled
   third-party source.
-- **New only:** the migration tools (textures to PNG, and levels and actors to glTF so far), the asset-loading interface for
+- **New only:** the migration tools (textures to PNG, levels and actors to glTF, editable levels to `.map`), the asset-loading interface for
   disk and browser, the browser build, and fuzz testing.
 - **Not comparable yet:** most rows, because the new side has only its workspace so far. The
   comparison becomes meaningful from milestone 6 (engine) and milestone 7 (editor).

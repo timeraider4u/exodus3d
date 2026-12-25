@@ -103,6 +103,15 @@ ecb107476bcc693113ed10094e1f0c60d5ea5e8dea4cec9b46e117f50f44f7ca  FORMAT_SPEC.md
   5.10 for comparison with Blender. Blender renders of `dema.act` settled
   FN-004. The fuzzer started from two sample actors copied to a scratch
   folder.
+- From `docs/spec/FORMAT_SPEC.md`, for milestone 5: section 6 in full,
+  section 5.8 (transform layout) and the text-map lines of 7.9a; in
+  `EDITOR_WORKFLOWS.md` the lines about importing text maps.
+- Sample files, for milestone 5: both editable levels were converted by
+  `migrate maps`, and the level texture library by `migrate textures`.
+  Observation scripts, written from spec 4, 5.10 and 6 and kept outside the
+  repository, compared the converted `.map` files with the compiled levels
+  of the same name to settle `FORMAT_NOTES.md` FN-006 and FN-007. The
+  fuzzer started from the two sample levels copied to a scratch folder.
 - `docs/BRIEF.md`.
 
 ## Web use
@@ -126,3 +135,28 @@ ecb107476bcc693113ed10094e1f0c60d5ea5e8dea4cec9b46e117f50f44f7ca  FORMAT_SPEC.md
   `animation_node.py`, part of the Blender download above) were read: it
   keeps only the key values and draws its own curve. Nothing was copied;
   the converter now writes sampled linear keys instead.
+- Milestone 5, 2026-12-25, facts about the Valve 220 `.map` format, which
+  is not a Genesis3D format:
+  - A web search for the format. The Valve Developer wiki pages it found
+    refused automated reading (HTTP 403) and were not opened.
+  - Read: the TrenchBroom manual (trenchbroom.github.io/manual/latest), the
+    `quake-util` crate documentation (docs.rs) and the Quake Wiki page on
+    the Quake map format. They give the face syntax, the plane rule
+    (normal (p3 − p1) × (p2 − p1), pointing out of the brush) and Z up, but
+    not the Valve 220 texture formula.
+  - TrenchBroom's public source (GPL-3.0, GitHub, tag v2026.2), read for
+    facts only, nothing copied: `ParallelUVCoordSystem.cpp`,
+    `UVCoordSystem.cpp` and `UVCoordSystem.h` (texture coordinates are
+    dot(P, axis ÷ scale) + offset, in pixels; the rotation value is stored
+    but not applied when reading); `StandardMapParser.cpp` (token order of a
+    Valve face); `NodeSerializer.cpp` (quotes in values are escaped with a
+    backslash, a trailing backslash is dropped); the Generic
+    `GameConfig.cfg` (game configuration keys); and, to run TrenchBroom
+    without dialogs, `Preferences.h`, `Preferences.cpp`, `SystemPaths.cpp`,
+    `GameManager.cpp`, `tst_GameManager.cpp`, `GamesPreferencePane.cpp`,
+    `UpdatePreferencePane.cpp`, `AppController.cpp` and `Updater.cpp`
+    (preference names and the user data folder). The configuration in
+    `tools/trenchbroom` is written for this project.
+  - TrenchBroom 2026.2 (GPL-3.0, Linux AppImage from its GitHub releases
+    page, checksum verified) was downloaded to a scratch folder and run
+    under Xvfb to look at converted levels.

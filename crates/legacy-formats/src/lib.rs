@@ -24,6 +24,7 @@ pub mod actor;
 pub mod bmp;
 pub mod bsp;
 pub mod container;
+pub mod editable;
 pub mod editor;
 mod error;
 pub mod gebm;

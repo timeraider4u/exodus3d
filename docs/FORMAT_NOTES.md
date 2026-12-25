@@ -73,3 +73,50 @@ that is not a rotation is replaced by the nearest rotation, with a warning.
 
 Evidence: an observation script, written from spec 5.4 and 5.8, that reads
 every bone and triangle of the 10 sample actors.
+
+## FN-006: model brushes are stored where the motion has them at `CurrentKeyTime`
+
+Spec 6.8 says a model's `Transform` is its current placement, and spec 6.15
+(unverified) that model geometry is compiled at motion time 0. In the
+samples, two models have a `CurrentKeyTime` other than 0: "elevator" in
+`genvs.3dt` (2 s) and "lift4" in `genvs2.3dt` (5.1 s). Their brushes in the
+`.3dt` are offset from the compiled geometry by exactly the motion's
+translation at that time: (0, 612, 164) and (0, 3040, 0). Their `Transform`
+translation equals the compiled "%Model%" origin, so the transform holds the
+time-0 placement while the brushes follow the editor's current key time. The
+other 73 models have `CurrentKeyTime` 0 and match without a move.
+`migrate maps` moves such brushes back by the translation at the current
+time minus the translation at time 0; a motion that also turns is left as
+stored, with a warning (no sample has one).
+
+Evidence: an observation script that compares each model's brush bounds in
+the `.3dt` with the compiled model bounds and evaluates the motion
+(spec 5.10) at `CurrentKeyTime`.
+
+## FN-007: faces made by subtract brushes show the cutter's textures
+
+Spec 6.6 gives the subtract rule (unverified) but not which texture the
+carved surfaces get. Converting both sample levels with the rule and giving
+carved faces the cutting brush's face, then testing every drawn face of the
+compiled level of the same name (spec 6.15) against the converted brushes:
+
+| | `genvs` | `genvs2` |
+|---|---|---|
+| Compiled faces | 6 040 | 5 589 |
+| On a converted face, same texture and texture coordinates | 5 924 | 5 478 |
+| … of these on a carved face, with the cutter's texture | 2 734 | 2 228 |
+| Back side of a converted face (the compiler draws both sides of see-through and empty brushes) | 58 | 81 |
+| Texture of a touching coplanar face | 4 | 5 |
+| Carved face with another texture | 21 | 18 |
+| Texture coordinates of another coplanar face, or a shift difference (spec 6.15 reports 2) | 12 | 2 |
+| No converted face | 21 | 5 |
+
+The remaining faces cluster in a few places, where the compiled level has
+planes that no brush of the `.3dt` has: the compiled files were built from
+an earlier state of the levels (spec 6.15 sees the same for entities), and
+some faces lie on slightly non-flat faces (spec 6.17). Nothing in them
+points to a different rule.
+
+Evidence: an observation script that reads the written `.map` with its own
+parser, rebuilds each brush from its planes, and checks each compiled face's
+centre, normal, texture and texture coordinates (spec 4.7, 6.6a).

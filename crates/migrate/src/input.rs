@@ -143,34 +143,92 @@ pub(crate) fn convert_each(
     what: &str,
     convert: impl Fn(&Path) -> Result<(Vec<u8>, DecodeNotes), String>,
 ) -> Report {
+    let target = Target {
+        extension,
+        output_extension: "glb",
+        format,
+        what,
+    };
+    convert_each_with_companions(inputs, output, &target, |file| {
+        convert(file).map(|(bytes, notes)| Converted {
+            bytes,
+            companions: Vec::new(),
+            notes,
+        })
+    })
+}
+
+/// What [`convert_each_with_companions`] reads and writes.
+pub(crate) struct Target<'a> {
+    /// Extension of the input files, without the dot.
+    pub(crate) extension: &'a str,
+    /// Extension of the main output file.
+    pub(crate) output_extension: &'a str,
+    /// How the inputs are reported.
+    pub(crate) format: Format,
+    /// The kind of input, for messages ("an actor").
+    pub(crate) what: &'a str,
+}
+
+/// The result of converting one file.
+pub(crate) struct Converted {
+    /// The main output file.
+    pub(crate) bytes: Vec<u8>,
+    /// Further files, by the extension that replaces the main file's: their
+    /// names follow the main file's, even when that one had to be renamed.
+    pub(crate) companions: Vec<(&'static str, Vec<u8>)>,
+    /// What to report.
+    pub(crate) notes: DecodeNotes,
+}
+
+/// Like [`convert_each`], for conversions that write more than one file.
+pub(crate) fn convert_each_with_companions(
+    inputs: &Inputs,
+    output: &mut Output,
+    target: &Target<'_>,
+    convert: impl Fn(&Path) -> Result<Converted, String>,
+) -> Report {
     let mut report = Report::default();
     for file in &inputs.files {
         let source = inputs.relative(file);
-        if !has_extension(file, extension) {
+        if !has_extension(file, target.extension) {
             if inputs.single_file {
                 report.push(Item::failed(
                     source,
                     Format::Unknown,
-                    format!("not {what} (.{extension})"),
+                    format!("not {} (.{})", target.what, target.extension),
                 ));
             } else {
                 report.skip(&source);
             }
             continue;
         }
-        let item = match convert(file) {
-            Ok((bytes, notes)) => {
-                let dir = output.target_dir(file);
-                match output.write_file(&dir, &stem(file), "glb", &bytes) {
-                    Ok(written) => Item::converted(source, format, written.path, notes),
-                    Err(e) => Item::failed(source, format, e.0),
-                }
-            }
-            Err(reason) => Item::failed(source, format, reason),
+        let item = match convert(file).and_then(|c| write_converted(output, file, target, c)) {
+            Ok((path, notes)) => Item::converted(source, target.format, path, notes),
+            Err(reason) => Item::failed(source, target.format, reason),
         };
         report.push(item);
     }
     report
+}
+
+fn write_converted(
+    output: &mut Output,
+    file: &Path,
+    target: &Target<'_>,
+    converted: Converted,
+) -> Result<(PathBuf, DecodeNotes), String> {
+    let dir = output.target_dir(file);
+    let written = output
+        .write_file(&dir, &stem(file), target.output_extension, &converted.bytes)
+        .map_err(|e| e.0)?;
+    let base = stem(&written.path);
+    for (extension, bytes) in &converted.companions {
+        output
+            .write_file(&dir, &base, extension, bytes)
+            .map_err(|e| e.0)?;
+    }
+    Ok((written.path, converted.notes))
 }
 
 #[cfg(test)]

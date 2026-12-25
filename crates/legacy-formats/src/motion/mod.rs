@@ -243,12 +243,7 @@ fn read_motion(lines: &mut Lines<'_>) -> ParseResult<Motion> {
             }
             "patharray" => {
                 let count = parse_number::<usize>(at, rest, "PathArray")?;
-                lines.check_count(at, count, "paths")?;
-                let mut list = Vec::new();
-                for _ in 0..count {
-                    list.push(read_path(lines)?);
-                }
-                paths = Some((at, list));
+                paths = Some((at, read_paths(lines, at, count)?));
             }
             _ => return Err(invalid(at, format!("unknown motion keyword {keyword:?}"))),
         }
@@ -261,6 +256,35 @@ fn read_motion(lines: &mut Lines<'_>) -> ParseResult<Motion> {
     let Some((paths_at, paths)) = paths else {
         return Err(invalid(lines.offset(), "the motion has no paths"));
     };
+    check_path_counts(paths_at, path_count, &paths, bone_names.as_deref())?;
+    Ok(Motion {
+        name: name.unwrap_or_default(),
+        maintain_names: maintain,
+        name_checksum: checksum,
+        bone_names,
+        events,
+        paths,
+    })
+}
+
+/// The `count` paths of a "PathArray" at `at`.
+fn read_paths(lines: &mut Lines<'_>, at: usize, count: usize) -> ParseResult<Vec<Path>> {
+    lines.check_count(at, count, "paths")?;
+    let mut list = Vec::new();
+    for _ in 0..count {
+        list.push(read_path(lines)?);
+    }
+    Ok(list)
+}
+
+/// "PathCount", and the bone names if there are any, must match the paths
+/// that "PathArray" at `paths_at` holds.
+fn check_path_counts(
+    paths_at: usize,
+    path_count: usize,
+    paths: &[Path],
+    bone_names: Option<&[String]>,
+) -> ParseResult<()> {
     if paths.len() != path_count {
         return Err(invalid(
             paths_at,
@@ -270,7 +294,7 @@ fn read_motion(lines: &mut Lines<'_>) -> ParseResult<Motion> {
             ),
         ));
     }
-    if let Some(names) = &bone_names
+    if let Some(names) = bone_names
         && names.len() != paths.len()
     {
         return Err(invalid(
@@ -278,14 +302,7 @@ fn read_motion(lines: &mut Lines<'_>) -> ParseResult<Motion> {
             format!("{} bone names for {} paths", names.len(), paths.len()),
         ));
     }
-    Ok(Motion {
-        name: name.unwrap_or_default(),
-        maintain_names: maintain,
-        name_checksum: checksum,
-        bone_names,
-        events,
-        paths,
-    })
+    Ok(())
 }
 
 #[cfg(test)]

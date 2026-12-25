@@ -121,50 +121,8 @@ pub fn editable(level: &EditableLevel, motion_text: &str) -> String {
         level.groups.len()
     );
     brush_list(&mut out, &level.brushes, v);
-    let _ = writeln!(
-        out,
-        "Class CEntList\nEntCount {}\nCurEnt 0",
-        level.entities.len()
-    );
-    for e in &level.entities {
-        let _ = writeln!(out, "CEntity\neStyle {}", e.style);
-        let _ = writeln!(out, "eOrigin {} 2", floats(&e.origin));
-        let _ = writeln!(
-            out,
-            "eFlags {}\neGroup {}\nePairCount {}",
-            e.editor_flags,
-            e.group_id,
-            e.pairs.len()
-        );
-        for (k, val) in &e.pairs {
-            let _ = writeln!(out, "Key {k} Value {}", quote(val));
-        }
-        out.push_str("End CEntity\n");
-    }
-    for m in &level.models {
-        let _ = writeln!(out, "Model {}\n\tModelId {}", quote(&m.name), m.id);
-        let _ = writeln!(
-            out,
-            "\tCurrentKeyTime {:.6}\n\tTransform",
-            m.current_key_time
-        );
-        let _ = writeln!(out, "{} ", transform(&m.transform));
-        if m.motion.is_some() {
-            let _ = writeln!(out, "\tMotion 1\n{motion_text}");
-        } else {
-            out.push_str("\tMotion 0\n");
-        }
-    }
-    for g in &level.groups {
-        let _ = writeln!(out, "Group {}\n\tGroupId {}", quote(&g.name), g.id);
-        let _ = writeln!(
-            out,
-            "\tVisible {}\n\tLocked {}",
-            u8::from(g.visible),
-            u8::from(g.locked)
-        );
-        let _ = writeln!(out, "Color {}", floats(&g.color));
-    }
+    entity_list(&mut out, level);
+    models_and_groups(&mut out, level, motion_text);
     out.push_str("Sky\n");
     for (used, name) in &level.sky.faces {
         let _ = writeln!(out, "{} {}", u8::from(*used), quote(name));
@@ -194,4 +152,57 @@ pub fn editable(level: &EditableLevel, motion_text: &str) -> String {
         level.draw_scale, level.lightmap_scale
     );
     out
+}
+
+/// The entity list (spec 6.7).
+fn entity_list(out: &mut String, level: &EditableLevel) {
+    let _ = writeln!(
+        out,
+        "Class CEntList\nEntCount {}\nCurEnt 0",
+        level.entities.len()
+    );
+    for e in &level.entities {
+        let _ = writeln!(out, "CEntity\neStyle {}", e.style);
+        let _ = writeln!(out, "eOrigin {} 2", floats(&e.origin));
+        let _ = writeln!(
+            out,
+            "eFlags {}\neGroup {}\nePairCount {}",
+            e.editor_flags,
+            e.group_id,
+            e.pairs.len()
+        );
+        for (k, val) in &e.pairs {
+            let _ = writeln!(out, "Key {k} Value {}", quote(val));
+        }
+        out.push_str("End CEntity\n");
+    }
+}
+
+/// The models (spec 6.8), each with `motion_text` if it has a motion, and
+/// the groups (spec 6.9).
+fn models_and_groups(out: &mut String, level: &EditableLevel, motion_text: &str) {
+    for m in &level.models {
+        let _ = writeln!(out, "Model {}\n\tModelId {}", quote(&m.name), m.id);
+        let _ = writeln!(
+            out,
+            "\tCurrentKeyTime {:.6}\n\tTransform",
+            m.current_key_time
+        );
+        let _ = writeln!(out, "{} ", transform(&m.transform));
+        if m.motion.is_some() {
+            let _ = writeln!(out, "\tMotion 1\n{motion_text}");
+        } else {
+            out.push_str("\tMotion 0\n");
+        }
+    }
+    for g in &level.groups {
+        let _ = writeln!(out, "Group {}\n\tGroupId {}", quote(&g.name), g.id);
+        let _ = writeln!(
+            out,
+            "\tVisible {}\n\tLocked {}",
+            u8::from(g.visible),
+            u8::from(g.locked)
+        );
+        let _ = writeln!(out, "Color {}", floats(&g.color));
+    }
 }

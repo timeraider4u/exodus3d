@@ -131,26 +131,7 @@ impl Body {
                 bone: skip_then_u16(r)?,
             })
         })?;
-        let bones = list(&mut r, 76, "bones", |r| {
-            let min = vec3(r)?;
-            let max = vec3(r)?;
-            let attachment = transform(r)?;
-            let at = r.position();
-            let parent = match r.i16_le()? {
-                -1 => None,
-                p => Some(u16::try_from(p).map_err(|_| invalid(at, format!("parent {p}")))?),
-            };
-            r.skip(2)?;
-            Ok(Bone {
-                name: String::new(),
-                min,
-                max,
-                attachment,
-                parent,
-            })
-        })?;
-        let mut bones = bones;
-        names(&mut r, "bone", bones.iter_mut().map(|b| &mut b.name))?;
+        let bones = read_bones(&mut r)?;
         let mut materials = list(&mut r, 16, "materials", |r| {
             Ok(Material {
                 name: String::new(),
@@ -164,34 +145,7 @@ impl Body {
             materials.iter_mut().map(|m| &mut m.name),
         )?;
 
-        let at = r.position();
-        let level_count = r.i32_le()?;
-        if !(1..=4).contains(&level_count) {
-            return Err(invalid(
-                at,
-                format!("{level_count} detail levels, expected 1 to 4"),
-            ));
-        }
-        let mut levels = Vec::new();
-        for _ in 0..level_count {
-            let at = r.position();
-            let n = usize::try_from(r.u32_le()?).unwrap_or(usize::MAX);
-            if n > r.remaining() / 14 {
-                return Err(invalid(
-                    at,
-                    format!("{n} triangles cannot fit in {} bytes", r.remaining()),
-                ));
-            }
-            let mut triangles = Vec::with_capacity(n);
-            for _ in 0..n {
-                triangles.push(Triangle {
-                    vertices: [r.u16_le()?, r.u16_le()?, r.u16_le()?],
-                    normals: [r.u16_le()?, r.u16_le()?, r.u16_le()?],
-                    material: r.u16_le()?,
-                });
-            }
-            levels.push(triangles);
-        }
+        let levels = read_levels(&mut r)?;
         if !r.at_end() {
             return Err(invalid(
                 r.position(),
@@ -353,4 +307,62 @@ fn finite(r: &mut ByteReader<'_>) -> ParseResult<f32> {
 
 fn vec3(r: &mut ByteReader<'_>) -> ParseResult<Vec3> {
     Ok([finite(r)?, finite(r)?, finite(r)?])
+}
+
+/// The bone list and the bone names (spec 5.4).
+fn read_bones(r: &mut ByteReader<'_>) -> ParseResult<Vec<Bone>> {
+    let bones = list(r, 76, "bones", |r| {
+        let min = vec3(r)?;
+        let max = vec3(r)?;
+        let attachment = transform(r)?;
+        let at = r.position();
+        let parent = match r.i16_le()? {
+            -1 => None,
+            p => Some(u16::try_from(p).map_err(|_| invalid(at, format!("parent {p}")))?),
+        };
+        r.skip(2)?;
+        Ok(Bone {
+            name: String::new(),
+            min,
+            max,
+            attachment,
+            parent,
+        })
+    })?;
+    let mut bones = bones;
+    names(r, "bone", bones.iter_mut().map(|b| &mut b.name))?;
+    Ok(bones)
+}
+
+/// The detail levels' triangle lists (spec 5.4): 1 to 4 of them.
+fn read_levels(r: &mut ByteReader<'_>) -> ParseResult<Vec<Vec<Triangle>>> {
+    let at = r.position();
+    let level_count = r.i32_le()?;
+    if !(1..=4).contains(&level_count) {
+        return Err(invalid(
+            at,
+            format!("{level_count} detail levels, expected 1 to 4"),
+        ));
+    }
+    let mut levels = Vec::new();
+    for _ in 0..level_count {
+        let at = r.position();
+        let n = usize::try_from(r.u32_le()?).unwrap_or(usize::MAX);
+        if n > r.remaining() / 14 {
+            return Err(invalid(
+                at,
+                format!("{n} triangles cannot fit in {} bytes", r.remaining()),
+            ));
+        }
+        let mut triangles = Vec::with_capacity(n);
+        for _ in 0..n {
+            triangles.push(Triangle {
+                vertices: [r.u16_le()?, r.u16_le()?, r.u16_le()?],
+                normals: [r.u16_le()?, r.u16_le()?, r.u16_le()?],
+                material: r.u16_le()?,
+            });
+        }
+        levels.push(triangles);
+    }
+    Ok(levels)
 }

@@ -6,30 +6,17 @@
 /// motion for the door is written.
 #[must_use]
 pub fn level(motions: Option<&str>) -> Vec<u8> {
-    fn chunk(out: &mut Vec<u8>, kind: i32, size: i32, elements: &[Vec<u8>]) {
-        out.extend(kind.to_le_bytes());
-        out.extend(size.to_le_bytes());
-        out.extend((elements.len() as i32).to_le_bytes());
-        for e in elements {
-            assert_eq!(e.len(), size as usize, "chunk {kind}");
-            out.extend(e);
-        }
-    }
-    fn bytes(chunk_kind: i32, data: &[u8], out: &mut Vec<u8>) {
-        out.extend(chunk_kind.to_le_bytes());
-        out.extend(1i32.to_le_bytes());
-        out.extend((data.len() as i32).to_le_bytes());
-        out.extend(data);
-    }
-    fn ints(values: &[i32]) -> Vec<u8> {
-        values.iter().flat_map(|v| v.to_le_bytes()).collect()
-    }
-    fn floats(values: &[f32]) -> Vec<u8> {
-        values.iter().flat_map(|v| v.to_le_bytes()).collect()
-    }
-    fn cat(parts: &[Vec<u8>]) -> Vec<u8> {
-        parts.concat()
-    }
+    let mut out = geometry();
+    out.extend(faces());
+    out.extend(entities());
+    out.extend(surfaces_and_textures());
+    out.extend(motions_and_end(motions));
+    out
+}
+
+/// Chunks 0–9 (spec 4.4, 4.8–4.10, 4.15): the header, models and the BSP
+/// tree.
+fn geometry() -> Vec<u8> {
     let mut out = Vec::new();
     // Spec 4.4: header.
     let mut header = b"GBSP\0\0\0\0".to_vec();
@@ -85,6 +72,12 @@ pub fn level(motions: Option<&str>) -> Vec<u8> {
     chunk(&mut out, 7, 8, &[]);
     chunk(&mut out, 8, 8, &[]);
     chunk(&mut out, 9, 16, &[]);
+    out
+}
+
+/// Chunks 10–15 (spec 4.1, 4.5, 4.6): planes, faces and vertices.
+fn faces() -> Vec<u8> {
+    let mut out = Vec::new();
     // Spec 4.5: the floor plane (+Y) and the door plane (+Z).
     chunk(
         &mut out,
@@ -136,6 +129,12 @@ pub fn level(motions: Option<&str>) -> Vec<u8> {
         12,
         &(0..8).map(|_| floats(&[255.0; 3])).collect::<Vec<_>>(),
     );
+    out
+}
+
+/// Chunk 16 (spec 4.17): the entities.
+fn entities() -> Vec<u8> {
+    let mut out = Vec::new();
     // Spec 4.17: world, %Model%, light, player start, a class definition.
     let mut entities = Vec::new();
     let list: &[&[(&str, &str)]] = &[
@@ -177,6 +176,13 @@ pub fn level(motions: Option<&str>) -> Vec<u8> {
         }
     }
     bytes(16, &entities, &mut out);
+    out
+}
+
+/// Chunks 17–23 (spec 4.7, 4.11–4.13): surfaces, the texture and its
+/// palette, the lightmap, visibility and the sky.
+fn surfaces_and_textures() -> Vec<u8> {
+    let mut out = Vec::new();
     // Spec 4.7: floor surface and a transparent door surface.
     let surface = |u: [f32; 3], v: [f32; 3], flags: i32, opacity: f32| {
         cat(&[
@@ -224,6 +230,13 @@ pub fn level(motions: Option<&str>) -> Vec<u8> {
     let mut palette = vec![0u8; 768];
     palette[..9].copy_from_slice(&[200, 0, 0, 0, 200, 0, 0, 0, 200]);
     chunk(&mut out, 23, 768, &[palette]);
+    out
+}
+
+/// Chunk 24 (spec 4.19), the given motions or a door motion, then the end
+/// chunk.
+fn motions_and_end(motions: Option<&str>) -> Vec<u8> {
+    let mut out = Vec::new();
     let default_motion = "Genesis_Motion_File v1.0\r\nNumMotions 1\r\nModelNum 1\r\n\
 MOTN 0.F0\nNameID \nMaintainNames 1\nPathCount 1\nNameChecksum 0\nEvents 0\nNameArray 0\n\
 PathArray 1\nPATH 0.F2\nRotation 1 4\nKeys 2 1 2 0\n0 2\n1 0 0 0\n1 0 0 0\n\
@@ -232,4 +245,29 @@ Translation 1 1\nKeys 3 1 0 0\n0 0 0 0\n1 0 64 0\n2 0 0 0\n";
     out.extend(0xFFFFi32.to_le_bytes());
     out.extend([0u8; 8]);
     out
+}
+
+fn chunk(out: &mut Vec<u8>, kind: i32, size: i32, elements: &[Vec<u8>]) {
+    out.extend(kind.to_le_bytes());
+    out.extend(size.to_le_bytes());
+    out.extend((elements.len() as i32).to_le_bytes());
+    for e in elements {
+        assert_eq!(e.len(), size as usize, "chunk {kind}");
+        out.extend(e);
+    }
+}
+fn bytes(chunk_kind: i32, data: &[u8], out: &mut Vec<u8>) {
+    out.extend(chunk_kind.to_le_bytes());
+    out.extend(1i32.to_le_bytes());
+    out.extend((data.len() as i32).to_le_bytes());
+    out.extend(data);
+}
+fn ints(values: &[i32]) -> Vec<u8> {
+    values.iter().flat_map(|v| v.to_le_bytes()).collect()
+}
+fn floats(values: &[f32]) -> Vec<u8> {
+    values.iter().flat_map(|v| v.to_le_bytes()).collect()
+}
+fn cat(parts: &[Vec<u8>]) -> Vec<u8> {
+    parts.concat()
 }

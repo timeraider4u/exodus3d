@@ -39,7 +39,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         world.models().count()
     );
     let (lo, hi) = level.scene.bounds().ok_or("the level has no meshes")?;
-    let start = start_point(&level).ok_or("the level has no player start")?;
+    let start = level
+        .player_start()
+        .ok_or("the level has no player start")?;
     println!("bounds {lo:.2} to {hi:.2}, start {start:.2}");
 
     let settings = WalkerSettings::default();
@@ -53,6 +55,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         walker.ground().map(|g| g.hit)
     );
 
+    random_walk(&level, &mut world, &mut walker, seconds, (lo, hi), start);
+    time_sweeps(&world, start, settings);
+    if let Some(actor) = walker.actor() {
+        world.remove_actor(actor);
+    }
+    ride_lifts(&level, &mut world, settings);
+    Ok(())
+}
+
+/// Walks for `seconds` in a new direction every two seconds, with every
+/// door and lift playing its motion in a loop, and reports how it went.
+/// A walker that leaves the box `bounds` goes back to `start`.
+fn random_walk(
+    level: &Level,
+    world: &mut World,
+    walker: &mut Walker,
+    seconds: f32,
+    (lo, hi): (Vec3, Vec3),
+    start: Vec3,
+) {
     let mut pose = Pose::rest(&level.scene);
     let mut random = 0x2545_f491_u32;
     let mut walk = Vec3::ZERO;
@@ -80,9 +102,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 pose.apply(animation, animation.wrap_time(time, true), 1.0);
             }
         }
-        world.place_models(&level, &pose.world_matrices(&level.scene, Mat4::IDENTITY));
+        world.place_models(level, &pose.world_matrices(&level.scene, Mat4::IDENTITY));
         let before = walker.position;
-        walker.update(&mut world, walk, DT);
+        walker.update(world, walk, DT);
         travelled += walker.position.distance(before);
         grounded += usize::from(walker.on_ground());
         on_models += usize::from(matches!(
@@ -105,7 +127,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         100.0 * on_models as f64 / steps.max(1) as f64,
         steps / 120,
     );
+}
 
+/// Times 10 000 box sweeps of 10 m from `start` in all directions.
+fn time_sweeps(world: &World, start: Vec3, settings: WalkerSettings) {
     let clock = Instant::now();
     let mut hits = 0;
     let count = 10_000;
@@ -120,11 +145,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let per_sweep = clock.elapsed().as_secs_f64() * 1e6 / f64::from(count);
     println!("{count} sweeps of 10 m: {per_sweep:.1} µs each, {hits} hit something");
-    if let Some(actor) = walker.actor() {
-        world.remove_actor(actor);
-    }
-    ride_lifts(&level, &mut world, settings);
-    Ok(())
 }
 
 /// Puts a walker on top of every model whose motion moves it mostly up or
@@ -144,23 +164,7 @@ fn ride_lifts(level: &Level, world: &mut World, settings: WalkerSettings) {
         let Some(a) = first.get(model.node).copied() else {
             continue;
         };
-        // The time at which the model is furthest up or down from its start.
-        let samples = ((animation.end - animation.start) * 30.0).ceil() as usize;
-        let (peak, rise) = (0..=samples)
-            .map(|i| (animation.start + i as f32 / 30.0).min(animation.end))
-            .filter_map(|t| {
-                Some((
-                    t,
-                    place(t).get(model.node)?.w_axis.truncate() - a.w_axis.truncate(),
-                ))
-            })
-            .fold((animation.start, Vec3::ZERO), |best, (t, d)| {
-                if d.y.abs() > best.1.y.abs() {
-                    (t, d)
-                } else {
-                    best
-                }
-            });
+        let (peak, rise) = vertical_peak(animation, &place, model.node, a);
         if rise.y.abs() < 1.0 || Vec3::new(rise.x, 0.0, rise.z).length() > 0.2 {
             continue;
         }
@@ -215,21 +219,32 @@ fn ride_lifts(level: &Level, world: &mut World, settings: WalkerSettings) {
     }
 }
 
-fn ms(clock: Instant) -> f64 {
-    clock.elapsed().as_secs_f64() * 1000.0
+/// The time at which node `node` is furthest up or down from its place
+/// `a` at the start, sampled 30 times a second, and how far it has moved.
+fn vertical_peak(
+    animation: &scene::Animation,
+    place: &impl Fn(f32) -> Vec<Mat4>,
+    node: usize,
+    a: Mat4,
+) -> (f32, Vec3) {
+    let samples = ((animation.end - animation.start) * 30.0).ceil() as usize;
+    (0..=samples)
+        .map(|i| (animation.start + i as f32 / 30.0).min(animation.end))
+        .filter_map(|t| {
+            Some((
+                t,
+                place(t).get(node)?.w_axis.truncate() - a.w_axis.truncate(),
+            ))
+        })
+        .fold((animation.start, Vec3::ZERO), |best, (t, d)| {
+            if d.y.abs() > best.1.y.abs() {
+                (t, d)
+            } else {
+                best
+            }
+        })
 }
 
-fn start_point(level: &Level) -> Option<Vec3> {
-    let e = &level.entities;
-    let id = e
-        .of_class("PlayerStart")
-        .chain(e.of_class("DeathMatchStart"))
-        .next()?;
-    e.position(id, "Origin").or_else(|| {
-        level
-            .scene
-            .nodes
-            .get(e.get(id)?.node?)
-            .map(|n| n.transform.translation)
-    })
+fn ms(clock: Instant) -> f64 {
+    clock.elapsed().as_secs_f64() * 1000.0
 }

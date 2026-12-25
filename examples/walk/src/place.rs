@@ -88,21 +88,5 @@ pub(crate) fn model_bounds(scene: &Scene, node: usize, matrix: &Mat4) -> Option<
         .reduce(|(lo, hi), (a, b)| (lo.min(a), hi.max(b)))
 }
 
-/// The first player start, or else the first deathmatch start.
-pub(crate) fn start_point(level: &Level) -> Option<Vec3> {
-    let e = &level.entities;
-    let id = e
-        .of_class("PlayerStart")
-        .chain(e.of_class("DeathMatchStart"))
-        .next()?;
-    e.position(id, "Origin").or_else(|| {
-        level
-            .scene
-            .nodes
-            .get(e.get(id)?.node?)
-            .map(|n| n.transform.translation)
-    })
-}
-
 #[cfg(test)]
 mod tests;

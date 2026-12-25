@@ -118,6 +118,23 @@ impl Level {
         self.models.iter().find(|m| m.name.as_deref() == Some(name))
     }
 
+    /// Where the player starts: the first "PlayerStart", or else the first
+    /// "DeathMatchStart", at its "Origin" field or else at its node.
+    #[must_use]
+    pub fn player_start(&self) -> Option<Vec3> {
+        let e = &self.entities;
+        let id = e
+            .of_class("PlayerStart")
+            .chain(e.of_class("DeathMatchStart"))
+            .next()?;
+        e.position(id, "Origin").or_else(|| {
+            self.scene
+                .nodes
+                .get(e.get(id)?.node?)
+                .map(|n| n.transform.translation)
+        })
+    }
+
     /// The level's moving models (all but the world).
     pub fn moving_models(&self) -> impl Iterator<Item = &Model> {
         self.models.iter().filter(|m| m.id.0 != 0)
@@ -139,4 +156,55 @@ fn read_sky(sky: &Json) -> Option<Sky> {
         scale: number("scale").unwrap_or(1.0),
         textures: ["top", "bottom", "left", "right", "front", "back"].map(side),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value as Json, json};
+
+    use super::*;
+    use crate::{Node, Transform};
+
+    fn node(scene: &mut Scene, extras: Option<Json>) {
+        scene.nodes.push(Node {
+            name: None,
+            transform: Transform::IDENTITY,
+            parent: None,
+            children: Vec::new(),
+            mesh: None,
+            skin: None,
+            light: None,
+            extras,
+        });
+        scene.roots.push(scene.nodes.len() - 1);
+    }
+
+    fn entity(class: &str, pairs: &[(&str, &str)]) -> Option<Json> {
+        Some(json!({ "classname": class, "pairs": pairs }))
+    }
+
+    #[test]
+    fn the_start_is_the_first_player_start_in_metres() {
+        let mut scene = Scene {
+            extras: Some(json!({ "metres_per_unit": 0.5 })),
+            ..Scene::default()
+        };
+        node(
+            &mut scene,
+            entity("DeathMatchStart", &[("Origin", "8 8 8")]),
+        );
+        node(&mut scene, entity("PlayerStart", &[("Origin", "2 4 6")]));
+        let start = |scene: &Scene| Level::new(scene.clone()).player_start();
+        assert_eq!(start(&scene), Some(Vec3::new(1.0, 2.0, 3.0)));
+
+        // Without a player start, a deathmatch start; without an origin, the
+        // entity's node.
+        scene.nodes.remove(1);
+        scene.roots.pop();
+        assert_eq!(start(&scene), Some(Vec3::splat(4.0)));
+        scene.nodes[0].transform = Transform::from_translation(Vec3::X);
+        scene.nodes[0].extras = entity("DeathMatchStart", &[]);
+        assert_eq!(start(&scene), Some(Vec3::X));
+        assert_eq!(start(&Scene::default()), None);
+    }
 }

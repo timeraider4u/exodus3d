@@ -122,3 +122,51 @@ pub(super) fn pixel_bytes(width: u32, height: u32, format: PixelFormat) -> Optio
         .checked_mul(usize::try_from(height).ok()?)?
         .checked_mul(format.bytes_per_pixel())
 }
+
+/// The mip records up to the end marker (spec 3.2): levels up to `highest`
+/// of a `size` image, each stored once and uncompressed.
+pub(super) fn read_mip_levels(
+    r: &mut ByteReader<'_>,
+    highest: u8,
+    (width, height): (u32, u32),
+    format: PixelFormat,
+) -> ParseResult<Vec<MipLevel>> {
+    let mut levels: Vec<MipLevel> = Vec::new();
+    loop {
+        let record_at = r.position();
+        let record = r.u8()?;
+        let level = record & 0x0F;
+        if level > highest {
+            break; // end marker
+        }
+        if record & MIP_COMPRESSED != 0 {
+            return Err(invalid(
+                record_at,
+                "compressed mip data is not supported (spec 3.8)",
+            ));
+        }
+        if record & MIP_FILTERED != 0 {
+            return Err(invalid(
+                record_at,
+                "predictor-filtered mip data is not supported",
+            ));
+        }
+        if levels.iter().any(|l| l.level == level) {
+            return Err(invalid(
+                record_at,
+                format!("mip level {level} is stored twice"),
+            ));
+        }
+        // Spec 3.2: level m is ceil(W / 2^m) by ceil(H / 2^m).
+        let (w, h) = (mip_side(width, level), mip_side(height, level));
+        let len = pixel_bytes(w, h, format)
+            .ok_or_else(|| invalid(record_at, "mip level is too large"))?;
+        levels.push(MipLevel {
+            level,
+            width: w,
+            height: h,
+            data: r.take(len)?.to_vec(),
+        });
+    }
+    Ok(levels)
+}

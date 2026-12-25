@@ -34,7 +34,7 @@ for crate in "${WASM_CRATES[@]}"; do
     fi
 done
 
-step "file sizes (a convention: warns, does not fail)"
+step "file sizes (at most 400 lines a file)"
 scripts/check-file-size.sh
 
 step "dependency rules"

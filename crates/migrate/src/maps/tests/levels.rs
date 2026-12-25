@@ -36,8 +36,22 @@ fn lift(current_key_time: f32, rotate: bool) -> Model {
     }
 }
 
-#[test]
-fn whole_level() {
+fn entity(origin: [f32; 3], editor_flags: u32, pairs: &[(&str, &str)]) -> Entity {
+    Entity {
+        style: 0,
+        origin,
+        editor_flags,
+        group_id: 0,
+        pairs: pairs
+            .iter()
+            .map(|&(k, v)| (k.to_owned(), v.to_owned()))
+            .collect(),
+    }
+}
+
+/// A level with world, detail and lost-model brushes, a lift and three
+/// entities, converted: the map text, the side file and the notes.
+fn converted() -> (String, String, DecodeNotes) {
     let mut lvl = level(vec![
         cube("rock", 1, 0, [0.0; 3], [64.0; 3]),
         cube("detail", 9, 0, [100.0; 3], [116.0; 3]),
@@ -45,36 +59,19 @@ fn whole_level() {
         cube("lost", 1, 7, [200.0; 3], [216.0; 3]),
     ]);
     lvl.models.push(lift(1.0, false));
-    lvl.entities.push(Entity {
-        style: 0,
-        origin: [1.0, 2.0, 3.0],
-        editor_flags: 4,
-        group_id: 0,
-        pairs: vec![
-            ("classname".into(), "light".into()),
-            ("origin".into(), "1 2 3".into()),
-        ],
-    });
-    lvl.entities.push(Entity {
-        style: 0,
-        origin: [4.0, 5.0, 6.0],
-        editor_flags: 0,
-        group_id: 0,
-        pairs: vec![
-            ("classname".into(), "thing".into()),
-            ("note".into(), "line\nbreak".into()),
-        ],
-    });
-    lvl.entities.push(Entity {
-        style: 0,
-        origin: [0.0; 3],
-        editor_flags: 0,
-        group_id: 0,
-        pairs: vec![
-            ("classname".into(), "odd".into()),
-            ("origin".into(), "x".into()),
-        ],
-    });
+    lvl.entities.extend([
+        entity(
+            [1.0, 2.0, 3.0],
+            4,
+            &[("classname", "light"), ("origin", "1 2 3")],
+        ),
+        entity(
+            [4.0, 5.0, 6.0],
+            0,
+            &[("classname", "thing"), ("note", "line\nbreak")],
+        ),
+        entity([0.0; 3], 0, &[("classname", "odd"), ("origin", "x")]),
+    ]);
     if let BrushKind::Faces(faces) = &mut lvl.brushes[0].kind {
         faces[0].texture.name = "ROCK".into();
         faces[1].texture.scale = [0.0, 1.0];
@@ -83,6 +80,12 @@ fn whole_level() {
     let library = vec!["Rock".to_owned(), "detail".to_owned(), "lift".to_owned()];
     let mut notes = DecodeNotes::default();
     let (map, extras) = write_map(&lvl, Some(&library), &mut notes);
+    (map, extras, notes)
+}
+
+#[test]
+fn a_whole_level_becomes_map_text() {
+    let (map, _, notes) = converted();
     assert!(map.starts_with("// Game: Exodus3D\n// Format: Valve\n"));
     assert!(map.contains("\"mapversion\" \"220\""));
     assert!(map.contains("\"SkyAxis\" \"0 0 1\""));
@@ -126,7 +129,11 @@ fn whole_level() {
     assert!(w.contains("1 faces have texture scale 0"), "{w}");
     assert!(w.contains("1 keys or values had line breaks"), "{w}");
     assert!(w.contains("origin \"x\" is not three numbers"), "{w}");
+}
 
+#[test]
+fn a_whole_level_keeps_the_rest_in_its_side_file() {
+    let (_, extras, _) = converted();
     let json: serde_json::Value = serde_json::from_str(&extras).unwrap();
     assert_eq!(json["format"], super::super::extras::FORMAT);
     assert_eq!(json["version"], super::super::extras::VERSION);

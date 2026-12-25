@@ -6,7 +6,7 @@ use crate::{ByteReader, DecodeNotes, ParseError, ParseResult, RgbaImage};
 
 mod parts;
 
-use parts::{apply_alpha_bitmap, mip_side, pixel_bytes, pixel_format, read_palette, read_size};
+use parts::{apply_alpha_bitmap, pixel_format, read_mip_levels, read_palette, read_size};
 
 /// Info flag: width and height are powers of two, stored in one byte (spec 3.2).
 const FLAG_POW2: u8 = 1 << 0;
@@ -146,44 +146,7 @@ impl Bitmap {
             return Err(invalid(flags_at, "a palettised bitmap has no palette"));
         }
 
-        // Spec 3.2: mip records, up to the end marker.
-        let mut levels: Vec<MipLevel> = Vec::new();
-        loop {
-            let record_at = r.position();
-            let record = r.u8()?;
-            let level = record & 0x0F;
-            if level > highest {
-                break; // end marker
-            }
-            if record & MIP_COMPRESSED != 0 {
-                return Err(invalid(
-                    record_at,
-                    "compressed mip data is not supported (spec 3.8)",
-                ));
-            }
-            if record & MIP_FILTERED != 0 {
-                return Err(invalid(
-                    record_at,
-                    "predictor-filtered mip data is not supported",
-                ));
-            }
-            if levels.iter().any(|l| l.level == level) {
-                return Err(invalid(
-                    record_at,
-                    format!("mip level {level} is stored twice"),
-                ));
-            }
-            // Spec 3.2: level m is ceil(W / 2^m) by ceil(H / 2^m).
-            let (w, h) = (mip_side(width, level), mip_side(height, level));
-            let len = pixel_bytes(w, h, format)
-                .ok_or_else(|| invalid(record_at, "mip level is too large"))?;
-            levels.push(MipLevel {
-                level,
-                width: w,
-                height: h,
-                data: r.take(len)?.to_vec(),
-            });
-        }
+        let levels = read_mip_levels(r, highest, (width, height), format)?;
         if !levels.iter().any(|l| l.level == 0) {
             return Err(invalid(
                 start,

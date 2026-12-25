@@ -25,10 +25,11 @@ use std::rc::Rc;
 
 use assets::{AssetPath, DiskSource};
 use audio::{Audio, Sound};
+use physics::Walker;
 use playing::{Loaded, Playing};
 use runtime::glam::{EulerRot, Mat4, Quat, Vec3};
 use runtime::render::{BitmapFont, Camera, DrawItem, Frame, Overlay, WHITE};
-use runtime::scene::{self, Pose};
+use runtime::scene;
 use runtime::{App, Config, Game, KeyCode, MouseButton, Task};
 
 const WALK_SPEED: f32 = 4.0;
@@ -131,21 +132,7 @@ impl Game for Walk {
             });
             return;
         };
-        let actor_nodes = p.actor.as_ref().map(|(scene, _, at, facing)| {
-            let mut pose = Pose::rest(scene);
-            if !scene.animations.is_empty() {
-                // Each motion in turn, three seconds each.
-                let t = app.time().elapsed as f32;
-                let index = (t / 3.0) as usize % scene.animations.len();
-                let motion = &scene.animations[index];
-                pose.apply(motion, motion.wrap_time(t, true), 1.0);
-            }
-            // Actors stand along +Z at about 0.67 m (SPEC_QUESTIONS Q-002).
-            let place = Mat4::from_rotation_translation(Quat::from_rotation_y(*facing), *at)
-                * Mat4::from_rotation_x(-std::f32::consts::FRAC_PI_2)
-                * Mat4::from_scale(Vec3::splat(2.5));
-            pose.world_matrices(scene, place)
-        });
+        let actor_nodes = p.actor_pose(app.time().elapsed as f32);
         let mut items = vec![DrawItem {
             model: p.level_model,
             nodes: &p.nodes,
@@ -158,33 +145,8 @@ impl Game for Walk {
                 world: false,
             });
         }
-        let stats = app.stats();
         let w = &p.walker;
-        let lines = [
-            format!(
-                "{:.0} fps  {} draws  {} triangles",
-                app.fps(),
-                stats.draws,
-                stats.triangles
-            ),
-            format!(
-                "{:.1} {:.1} {:.1}  {}",
-                w.position.x,
-                w.position.y,
-                w.position.z,
-                if w.on_ground() {
-                    "on ground"
-                } else {
-                    "in the air"
-                }
-            ),
-            if app.mouse_look() {
-                "WASD walk, Shift run, Space jump, R restart, Esc frees the mouse".to_owned()
-            } else {
-                "click for mouse look; Esc quits".to_owned()
-            },
-        ];
-        for (row, line) in lines.iter().enumerate() {
+        for (row, line) in status_lines(app, w).iter().enumerate() {
             overlay.text(font, 8.0, 8.0 + 20.0 * row as f32, 2.0, WHITE, line);
         }
         let eye = w.position + Vec3::Y * EYE_HEIGHT;
@@ -200,6 +162,35 @@ impl Game for Walk {
             ..Frame::default()
         });
     }
+}
+
+/// The overlay's lines: frame statistics, where the walker is, and help.
+fn status_lines(app: &App, w: &Walker) -> [String; 3] {
+    let stats = app.stats();
+    [
+        format!(
+            "{:.0} fps  {} draws  {} triangles",
+            app.fps(),
+            stats.draws,
+            stats.triangles
+        ),
+        format!(
+            "{:.1} {:.1} {:.1}  {}",
+            w.position.x,
+            w.position.y,
+            w.position.z,
+            if w.on_ground() {
+                "on ground"
+            } else {
+                "in the air"
+            }
+        ),
+        if app.mouse_look() {
+            "WASD walk, Shift run, Space jump, R restart, Esc frees the mouse".to_owned()
+        } else {
+            "click for mouse look; Esc quits".to_owned()
+        },
+    ]
 }
 
 async fn load(source: &DiskSource, files: &[String]) -> Result<Loaded, String> {

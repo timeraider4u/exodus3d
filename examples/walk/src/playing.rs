@@ -4,13 +4,13 @@
 use audio::{Audio, Emitter, Listener, PlaySettings, Sound};
 use physics::{Filter, Hit, Walker, WalkerSettings, World};
 use runtime::App;
-use runtime::glam::{Mat4, Vec3};
+use runtime::glam::{Mat4, Quat, Vec3};
 use runtime::render::{ModelHandle, PointLight};
 use runtime::scene::{Level, ModelId, Pose, Scene};
 
 use crate::EYE_HEIGHT;
 use crate::doors::{Door, Trigger};
-use crate::place::{model_bounds, model_triggers, open_spot, peak_time, start_point};
+use crate::place::{model_bounds, model_triggers, open_spot, peak_time};
 
 /// How close, in metres from its box at rest, the player must come to open a door.
 const OPEN_DISTANCE: f32 = 2.0;
@@ -65,23 +65,15 @@ impl Playing {
             sound,
         } = loaded;
         let mut world = World::from_level(&level).map_err(|e| e.to_string())?;
-        let start = start_point(&level).ok_or("the level has no player start")?;
+        let start = level
+            .player_start()
+            .ok_or("the level has no player start")?;
         let walker = Walker::in_world(&mut world, WalkerSettings::default(), start);
         let level_model = app
             .renderer()
             .upload_model(&level.scene)
             .map_err(|e| e.to_string())?;
-        let lights = level
-            .scene
-            .placed_lights()
-            .iter()
-            .filter_map(|p| {
-                Some(PointLight::from_scene(
-                    level.scene.lights.get(p.light)?,
-                    p.position,
-                ))
-            })
-            .collect();
+        let lights = PointLight::all_in(&level.scene);
         let rest = level.scene.world_matrices();
         let triggers = model_triggers(&level);
         let doors = level
@@ -138,6 +130,23 @@ impl Playing {
         };
         playing.move_doors(0.0);
         Ok(playing)
+    }
+
+    /// The actor's node matrices at `time` seconds: each motion in turn,
+    /// three seconds each.
+    pub(crate) fn actor_pose(&self, time: f32) -> Option<Vec<Mat4>> {
+        let (scene, _, at, facing) = self.actor.as_ref()?;
+        let mut pose = Pose::rest(scene);
+        if !scene.animations.is_empty() {
+            let index = (time / 3.0) as usize % scene.animations.len();
+            let motion = &scene.animations[index];
+            pose.apply(motion, motion.wrap_time(time, true), 1.0);
+        }
+        // Actors stand along +Z at about 0.67 m (SPEC_QUESTIONS Q-002).
+        let place = Mat4::from_rotation_translation(Quat::from_rotation_y(*facing), *at)
+            * Mat4::from_rotation_x(-std::f32::consts::FRAC_PI_2)
+            * Mat4::from_scale(Vec3::splat(2.5));
+        Some(pose.world_matrices(scene, place))
     }
 
     /// One fixed step: doors and lifts move, then the player walks with

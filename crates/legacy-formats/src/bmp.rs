@@ -30,6 +30,78 @@ impl Bmp {
     pub fn parse(data: &[u8]) -> ParseResult<(Self, DecodeNotes)> {
         let mut notes = DecodeNotes::default();
         let mut r = ByteReader::new(data);
+        let header = Header::read(&mut r)?;
+        let palette = header.palette(&r)?;
+        let Header {
+            info_at,
+            width,
+            height,
+            bits_per_pixel,
+            ..
+        } = header;
+
+        // Spec 3.4: rows padded to a multiple of 4 bytes.
+        let row_bytes = u64::from(width)
+            .checked_mul(u64::from(bits_per_pixel))
+            .map(|bits| bits.div_ceil(32).saturating_mul(4))
+            .ok_or_else(|| invalid(info_at, "rows are too long"))?;
+        let pixel_len = row_bytes.saturating_mul(u64::from(height));
+        let pixel_data = r.slice_at(header.pixel_offset, pixel_len)?;
+        let end = header.pixel_offset.saturating_add(pixel_len);
+        let trailing_bytes = usize::try_from(
+            u64::try_from(data.len())
+                .unwrap_or(u64::MAX)
+                .saturating_sub(end),
+        )
+        .unwrap_or(usize::MAX);
+
+        let row_len =
+            usize::try_from(row_bytes).map_err(|_| invalid(info_at, "rows are too long"))?;
+        let width_px = usize::try_from(width).map_err(|_| invalid(info_at, "image is too wide"))?;
+        let rows: Vec<&[u8]> = pixel_data.chunks_exact(row_len).collect();
+        let ordered: Box<dyn Iterator<Item = &&[u8]>> = if header.top_down {
+            Box::new(rows.iter())
+        } else {
+            Box::new(rows.iter().rev())
+        };
+        let decoded = decode_rows(ordered, bits_per_pixel, width_px, &palette);
+        if decoded.bad_indices > 0 {
+            notes.warnings.push(format!(
+                "{} pixels use colour indices beyond the table's {} entries; drawn black",
+                decoded.bad_indices,
+                palette.len()
+            ));
+        }
+        let image = RgbaImage::from_pixels(width, height, decoded.pixels)
+            .ok_or_else(|| invalid(info_at, "pixel data does not match the size"))?;
+        Ok((
+            Self {
+                bits_per_pixel,
+                palette,
+                image,
+                indices: decoded.indices,
+                trailing_bytes,
+            },
+            notes,
+        ))
+    }
+}
+
+/// The file and info headers (spec 3.4), checked.
+struct Header {
+    pixel_offset: u64,
+    info_at: usize,
+    info_len: u32,
+    width: u32,
+    height: u32,
+    /// Positive heights store rows bottom-up, negative ones top-down.
+    top_down: bool,
+    bits_per_pixel: u16,
+    colours_used: u32,
+}
+
+impl Header {
+    fn read(r: &mut ByteReader<'_>) -> ParseResult<Self> {
         // Spec 3.4: file header, 14 bytes.
         if &r.array::<2>()? != b"BM" {
             return Err(invalid(0, "not a Windows bitmap: no \"BM\" signature"));
@@ -77,112 +149,107 @@ impl Bmp {
                     format!("width {width} is not positive"),
                 )
             })?;
-        // Spec 3.4: positive height = bottom-up rows, negative = top-down.
-        let top_down = raw_height < 0;
         let height = raw_height.unsigned_abs();
         if height == 0 {
             return Err(invalid(info_at.saturating_add(8), "height is 0"));
         }
+        Ok(Self {
+            pixel_offset,
+            info_at,
+            info_len,
+            width,
+            height,
+            top_down: raw_height < 0,
+            bits_per_pixel,
+            colours_used,
+        })
+    }
 
+    /// The colour table as R, G, B: only 8-bit images have one.
+    fn palette(&self, r: &ByteReader<'_>) -> ParseResult<Vec<[u8; 3]>> {
+        if self.bits_per_pixel != 8 {
+            return Ok(Vec::new());
+        }
         // Spec 3.4: extra header bytes beyond 40 are skipped; the colour
-        // table follows the header, only for 8 bits.
-        let table_at = FILE_HEADER_LEN.saturating_add(u64::from(info_len));
-        let palette = if bits_per_pixel == 8 {
-            let count = if colours_used == 0 { 256 } else { colours_used };
-            if count > 256 {
-                return Err(invalid(
-                    info_at.saturating_add(32),
-                    format!("{count} colours in the colour table, at most 256 allowed"),
-                ));
-            }
-            let table = r.slice_at(table_at, u64::from(count).saturating_mul(4))?;
-            table
-                .as_chunks::<4>()
-                .0
-                .iter()
-                .map(|&[b, g, cr, _]| [cr, g, b])
-                .collect::<Vec<_>>()
+        // table follows the header.
+        let table_at = FILE_HEADER_LEN.saturating_add(u64::from(self.info_len));
+        let count = if self.colours_used == 0 {
+            256
         } else {
-            Vec::new()
+            self.colours_used
         };
+        if count > 256 {
+            return Err(invalid(
+                self.info_at.saturating_add(32),
+                format!("{count} colours in the colour table, at most 256 allowed"),
+            ));
+        }
+        let table = r.slice_at(table_at, u64::from(count).saturating_mul(4))?;
+        Ok(table
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|&[b, g, cr, _]| [cr, g, b])
+            .collect())
+    }
+}
 
-        // Spec 3.4: rows padded to a multiple of 4 bytes.
-        let row_bytes = u64::from(width)
-            .checked_mul(u64::from(bits_per_pixel))
-            .map(|bits| bits.div_ceil(32).saturating_mul(4))
-            .ok_or_else(|| invalid(info_at, "rows are too long"))?;
-        let pixel_len = row_bytes.saturating_mul(u64::from(height));
-        let pixel_data = r.slice_at(pixel_offset, pixel_len)?;
-        let end = pixel_offset.saturating_add(pixel_len);
-        let trailing_bytes = usize::try_from(
-            u64::try_from(data.len())
-                .unwrap_or(u64::MAX)
-                .saturating_sub(end),
-        )
-        .unwrap_or(usize::MAX);
+/// Pixels decoded from the rows.
+struct Decoded {
+    pixels: Vec<u8>,
+    indices: Vec<u8>,
+    /// Pixels whose palette index is beyond the table, drawn black.
+    bad_indices: usize,
+}
 
-        let row_len =
-            usize::try_from(row_bytes).map_err(|_| invalid(info_at, "rows are too long"))?;
-        let width_px = usize::try_from(width).map_err(|_| invalid(info_at, "image is too wide"))?;
-        let mut pixels = Vec::with_capacity(pixel_data.len().saturating_mul(4) / 3);
-        let mut indices = Vec::new();
-        let mut bad_indices = 0usize;
-        let rows: Vec<&[u8]> = pixel_data.chunks_exact(row_len).collect();
-        let ordered: Box<dyn Iterator<Item = &&[u8]>> = if top_down {
-            Box::new(rows.iter())
-        } else {
-            Box::new(rows.iter().rev())
-        };
-        for row in ordered {
-            match bits_per_pixel {
-                8 => {
-                    for &index in row.iter().take(width_px) {
-                        indices.push(index);
-                        match palette.get(usize::from(index)) {
-                            Some(&[cr, cg, cb]) => pixels.extend_from_slice(&[cr, cg, cb, 255]),
-                            None => {
-                                bad_indices = bad_indices.saturating_add(1);
-                                pixels.extend_from_slice(&[0, 0, 0, 255]);
-                            }
+/// Decodes `rows`, top row first, into RGBA pixels and, for 8 bits, the
+/// palette index of each pixel.
+fn decode_rows<'a>(
+    rows: impl Iterator<Item = &'a &'a [u8]>,
+    bits_per_pixel: u16,
+    width_px: usize,
+    palette: &[[u8; 3]],
+) -> Decoded {
+    let mut out = Decoded {
+        pixels: Vec::new(),
+        indices: Vec::new(),
+        bad_indices: 0,
+    };
+    for row in rows {
+        match bits_per_pixel {
+            8 => {
+                for &index in row.iter().take(width_px) {
+                    out.indices.push(index);
+                    match palette.get(usize::from(index)) {
+                        Some(&[cr, cg, cb]) => out.pixels.extend_from_slice(&[cr, cg, cb, 255]),
+                        None => {
+                            out.bad_indices = out.bad_indices.saturating_add(1);
+                            out.pixels.extend_from_slice(&[0, 0, 0, 255]);
                         }
                     }
                 }
-                16 => {
-                    // Spec 3.4: 5-5-5, the top bit is ignored.
-                    for px in row.as_chunks::<2>().0.iter().take(width_px) {
-                        pixels.extend_from_slice(&crate::PixelFormat::Rgb555.to_rgba(px));
-                    }
+            }
+            16 => {
+                // Spec 3.4: 5-5-5, the top bit is ignored.
+                for px in row.as_chunks::<2>().0.iter().take(width_px) {
+                    out.pixels
+                        .extend_from_slice(&crate::PixelFormat::Rgb555.to_rgba(px));
                 }
-                24 => {
-                    for px in row.as_chunks::<3>().0.iter().take(width_px) {
-                        pixels.extend_from_slice(&crate::PixelFormat::Bgr888.to_rgba(px));
-                    }
+            }
+            24 => {
+                for px in row.as_chunks::<3>().0.iter().take(width_px) {
+                    out.pixels
+                        .extend_from_slice(&crate::PixelFormat::Bgr888.to_rgba(px));
                 }
-                _ => {
-                    // Spec 3.4: 32 bits is B, G, R, unused; not alpha.
-                    for px in row.as_chunks::<4>().0.iter().take(width_px) {
-                        pixels.extend_from_slice(&crate::PixelFormat::BgrX8888.to_rgba(px));
-                    }
+            }
+            _ => {
+                // Spec 3.4: 32 bits is B, G, R, unused; not alpha.
+                for px in row.as_chunks::<4>().0.iter().take(width_px) {
+                    out.pixels
+                        .extend_from_slice(&crate::PixelFormat::BgrX8888.to_rgba(px));
                 }
             }
         }
-        if bad_indices > 0 {
-            notes.warnings.push(format!(
-                "{bad_indices} pixels use colour indices beyond the table's {} entries; drawn black",
-                palette.len()
-            ));
-        }
-        let image = RgbaImage::from_pixels(width, height, pixels)
-            .ok_or_else(|| invalid(info_at, "pixel data does not match the size"))?;
-        Ok((
-            Self {
-                bits_per_pixel,
-                palette,
-                image,
-                indices,
-                trailing_bytes,
-            },
-            notes,
-        ))
     }
+    out
 }

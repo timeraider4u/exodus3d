@@ -1,19 +1,17 @@
-use scene::glam::Vec3;
-
 use crate::frame::{Frame, FrameStats};
 use crate::gpu::RenderError;
 use crate::model::{GpuModel, Uploader};
 use crate::overlay::debug_font_rgba;
-use crate::overlay_gpu::OverlayGpu;
-use crate::pipeline::{
-    DEPTH_FORMAT, DRAW_SIZE, FRAME_SIZE, JOINTS_SIZE, Layouts, PipelineKey, Pipelines,
-};
+use crate::overlay_gpu::{OverlayGpu, OverlayTarget};
+use crate::pipeline::{DRAW_SIZE, FRAME_SIZE, JOINTS_SIZE, Layouts, PipelineKey, Pipelines};
 use crate::texture::{self, Samplers};
 
 mod blocks;
 mod collect;
+mod uniforms;
 
 use blocks::{Blocks, uniform_buffer};
+use collect::Record;
 
 /// Refers to a model uploaded with [`Renderer::upload_model`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -257,49 +255,18 @@ impl Renderer {
                 ..wgpu::RenderPassDescriptor::default()
             });
             pass.set_bind_group(0, &self.frame_group, &[]);
-            let mut current: Option<PipelineKey> = None;
-            for r in &records {
-                let Some(model) = self.models.get(r.model).and_then(Option::as_ref) else {
-                    continue;
-                };
-                let Some(primitive) = model.meshes.get(r.mesh).and_then(|m| m.get(r.primitive))
-                else {
-                    continue;
-                };
-                let (Some(chunk), Some(material)) = (
-                    primitive.chunks.get(r.chunk),
-                    model.materials.get(r.material),
-                ) else {
-                    continue;
-                };
-                if current != Some(r.key) {
-                    let Some(pipeline) = self.pipelines.lookup(r.key) else {
-                        continue;
-                    };
-                    pass.set_pipeline(pipeline);
-                    current = Some(r.key);
-                }
-                let offsets = [
-                    (u64::from(r.draw_block) * self.blocks.draw_stride) as u32,
-                    (u64::from(r.joint_block) * JOINTS_SIZE) as u32,
-                ];
-                pass.set_bind_group(1, &material.bind_group, &[]);
-                pass.set_bind_group(2, &self.blocks.group, &offsets);
-                pass.set_vertex_buffer(0, primitive.vertices.slice(..));
-                pass.set_index_buffer(primitive.indices.slice(..), wgpu::IndexFormat::Uint32);
-                pass.draw_indexed(chunk.first..chunk.first + chunk.count, 0, 0..1);
-                stats.draws += 1;
-                stats.triangles += u64::from(chunk.count / 3);
-            }
+            self.draw_records(&mut pass, &records, &mut stats);
         }
         if let Some(overlay) = frame.overlay {
             stats.overlay_quads = self.overlay.draw(
                 &self.device,
                 &self.queue,
                 &mut encoder,
-                target,
-                size,
-                self.encode_srgb,
+                &OverlayTarget {
+                    view: target,
+                    size,
+                    encode_srgb: self.encode_srgb,
+                },
                 overlay,
                 &self.images,
             );
@@ -308,59 +275,47 @@ impl Renderer {
         stats
     }
 
-    fn write_frame_uniform(&self, frame: &Frame<'_>, size: (u32, u32)) {
-        let mut data: Vec<f32> = frame
-            .camera
-            .view_projection(size.0, size.1)
-            .to_cols_array()
-            .to_vec();
-        let p = frame.camera.position();
-        let fog = frame.fog;
-        let fog_color = fog.map_or(Vec3::ZERO, |f| f.color);
-        let (start, end) = fog.map_or((0.0, 0.0), |f| (f.start, f.end));
-        data.extend([p.x, p.y, p.z, frame.exposure]);
-        data.extend([
-            frame.ambient.x,
-            frame.ambient.y,
-            frame.ambient.z,
-            frame.gamma,
-        ]);
-        data.extend([
-            fog_color.x,
-            fog_color.y,
-            fog_color.z,
-            if fog.is_some() { 1.0 } else { 0.0 },
-        ]);
-        data.extend([start, end, if self.encode_srgb { 1.0 } else { 0.0 }, 0.0]);
-        data.extend([frame.sky_color.x, frame.sky_color.y, frame.sky_color.z, 0.0]);
-        self.queue
-            .write_buffer(&self.frame_buffer, 0, bytemuck::cast_slice(&data));
-    }
-
-    fn depth_view(&mut self, size: (u32, u32)) -> wgpu::TextureView {
-        if let Some((made, view)) = &self.depth
-            && *made == size
-        {
-            return view.clone();
+    /// Draws the collected pieces in order, switching pipelines only when
+    /// the key changes.
+    fn draw_records(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        records: &[Record],
+        stats: &mut FrameStats,
+    ) {
+        let mut current: Option<PipelineKey> = None;
+        for r in records {
+            let Some(model) = self.models.get(r.model).and_then(Option::as_ref) else {
+                continue;
+            };
+            let Some(primitive) = model.meshes.get(r.mesh).and_then(|m| m.get(r.primitive)) else {
+                continue;
+            };
+            let (Some(chunk), Some(material)) = (
+                primitive.chunks.get(r.chunk),
+                model.materials.get(r.material),
+            ) else {
+                continue;
+            };
+            if current != Some(r.key) {
+                let Some(pipeline) = self.pipelines.lookup(r.key) else {
+                    continue;
+                };
+                pass.set_pipeline(pipeline);
+                current = Some(r.key);
+            }
+            let offsets = [
+                (u64::from(r.draw_block) * self.blocks.draw_stride) as u32,
+                (u64::from(r.joint_block) * JOINTS_SIZE) as u32,
+            ];
+            pass.set_bind_group(1, &material.bind_group, &[]);
+            pass.set_bind_group(2, &self.blocks.group, &offsets);
+            pass.set_vertex_buffer(0, primitive.vertices.slice(..));
+            pass.set_index_buffer(primitive.indices.slice(..), wgpu::IndexFormat::Uint32);
+            pass.draw_indexed(chunk.first..chunk.first + chunk.count, 0, 0..1);
+            stats.draws += 1;
+            stats.triangles += u64::from(chunk.count / 3);
         }
-        let texture = self.device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("depth"),
-            size: wgpu::Extent3d {
-                width: size.0,
-                height: size.1,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: DEPTH_FORMAT,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        });
-        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-        self.depth = Some((size, view.clone()));
-        view
     }
 }
 

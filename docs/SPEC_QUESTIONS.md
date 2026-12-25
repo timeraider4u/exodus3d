@@ -38,3 +38,25 @@ points up, and whether the body is scaled. Levels use Y as up (spec 4).
   added. In a Y-up viewer such as Blender the character lies along the
   ground. If the answer is "Z up" or a fixed scale, a node above the
   skeleton can carry it without changing the bones.
+
+## Q-003: Volume steps, cut-off and speed in the positional sound helper (ENGINE_REQUIREMENTS 5.3)
+
+Requirement 5.3 says the volume "is 1 within a minimum distance *m* and falls
+by 0.1 for every further *m*, until it is 0 beyond 10 × *m*", and that the
+rate "is 1 + speed ÷ 331".
+
+1. Does the volume fall smoothly with distance, or in steps of 0.1 at each
+   whole multiple of *m*?
+2. Falling by 0.1 per *m* from 1 at *m* leaves 0.1 at 10 *m*, not 0. Does the
+   volume jump from 0.1 to 0 just beyond 10 *m*, or should it reach 0 there?
+3. Whose speed is it: the sound's own, the listener's, or how fast the two
+   come closer? Which sign raises the pitch, and is 331 in metres per second
+   or in level units per second?
+
+- Samples: no sample file holds sound positions or speeds; the requirement
+  is marked [U].
+- Until answered: the volume falls in a straight line, 1 − 0.1 × (*d* − *m*)
+  ÷ *m*, so it is 0.1 at 10 *m* and 0 beyond. The game passes the speed in
+  metres per second, positive when the sound comes closer, and 331 is taken
+  as metres per second (`crates/audio/src/positional.rs`).
+

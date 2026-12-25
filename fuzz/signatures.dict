@@ -99,3 +99,12 @@
 "LightmapScale"
 "ActorsDir"
 "PawnIni"
+
+# RIFF WAVE (engine sound decoder)
+"RIFF"
+"WAVE"
+"fmt "
+"data"
+"LIST"
+"\x01\x00"
+"\xfe\xff"

@@ -120,3 +120,23 @@ points to a different rule.
 Evidence: an observation script that reads the written `.map` with its own
 parser, rebuilds each brush from its planes, and checks each compiled face's
 centre, normal, texture and texture coordinates (spec 4.7, 6.6a).
+
+## FN-008: the sample sounds are plain PCM `.wav` files
+
+- **Spec:** none. ENGINE_REQUIREMENTS 5.1 asks for loaded sounds but names no
+  file format; `.wav` (RIFF WAVE) is a public standard format, not a
+  Genesis3D one.
+- **Files:** the 22 files in `samples/gtest/wav/` and `samples/editor/Whoosh.wav`.
+- **Observation (2026-12-25):** every file is uncompressed PCM (format code 1)
+  with a 16-byte `fmt ` chunk and one `data` chunk, and its RIFF size matches
+  the file length. 19 are 16-bit mono at 22 050 Hz, `die.wav` is 16-bit
+  stereo at 22 050 Hz, `PickupHealth.wav` is 8-bit mono at 22 050 Hz, and
+  `KeyPress.wav` and `Whoosh.wav` are 8-bit mono at 11 025 Hz.
+  `loopbzzt.wav` and `onebzzt.wav` end with an 88-byte `LIST` chunk after
+  the data. The frame counts of the `audio` crate's decoder match Python's
+  `wave` module for all 23 files.
+- **Conclusion:** the engine reads `.wav` directly, with no conversion step.
+  The decoder reads 8-bit unsigned and 16-, 24- and 32-bit signed PCM,
+  32-bit floats and the extensible header, mono or stereo, and skips other
+  chunks.
+

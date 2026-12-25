@@ -1,0 +1,19 @@
+[package]
+name = "audio"
+description = "Sound on kira: .wav sounds held in memory, played once or looping with volume, pan and rate, and a helper that sets them from where a sound is."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+assets = { path = "../assets" }
+glam.workspace = true
+kira.workspace = true
+
+[dev-dependencies]
+pollster.workspace = true
+
+[lints]
+workspace = true

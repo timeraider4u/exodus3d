@@ -27,10 +27,10 @@ jobs:
             --component rustfmt,clippy --target wasm32-unknown-unknown
           rustup default "$RUST_TOOLCHAIN"
 
-      - name: Install a software Vulkan driver for the GPU tests
+      - name: Install a software Vulkan driver and the ALSA headers
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libasound2-dev
 
       - name: Install cargo-deny
         run: cargo install --locked cargo-deny
@@ -53,10 +53,10 @@ jobs:
         with:
           tool: cargo-llvm-cov
 
-      - name: Install a software Vulkan driver for the GPU tests
+      - name: Install a software Vulkan driver and the ALSA headers
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libasound2-dev
 
       # Native code only: the browser-only sources are not built here.
       - name: Measure test coverage

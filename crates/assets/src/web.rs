@@ -3,6 +3,9 @@ use wasm_bindgen_futures::JsFuture;
 
 use crate::{AssetError, AssetPath, AssetSource};
 
+/// The HTTP status of a missing file.
+const HTTP_NOT_FOUND: u16 = 404;
+
 /// Assets fetched over HTTP in a browser, below a base URL.
 ///
 /// The asset path is appended to the base URL, so `base_url` is usually the
@@ -46,7 +49,7 @@ impl AssetSource for WebSource {
         let response: web_sys::Response = response
             .dyn_into()
             .map_err(|err| failed("fetch gave no response", err))?;
-        if response.status() == 404 {
+        if response.status() == HTTP_NOT_FOUND {
             return Err(AssetError::NotFound(path.clone()));
         }
         if !response.ok() {

@@ -16,6 +16,9 @@ use crate::math::Vec3;
 /// lighting, so this only sets how bright the lights look in other tools.
 /// The original value is kept in the light's `extras`.
 const CANDELA_PER_SQUARE_METRE: f32 = 300.0;
+/// The "light" value used when a light entity has no valid one. Spec 7.2
+/// lists 150 as the editor's default; see `docs/SPEC_QUESTIONS.md` Q-005.
+const DEFAULT_LIGHT: f32 = 300.0;
 
 impl LevelWriter<'_> {
     /// Entity nodes and lights (spec 4.17). Returns the nodes and the
@@ -46,7 +49,7 @@ impl LevelWriter<'_> {
                     .get("light")
                     .and_then(|v| v.trim().parse::<f32>().ok())
                     .filter(|v| v.is_finite() && *v > 0.0)
-                    .unwrap_or(300.0);
+                    .unwrap_or(DEFAULT_LIGHT);
                 let color = entity
                     .get("color")
                     .and_then(parse_vec3)

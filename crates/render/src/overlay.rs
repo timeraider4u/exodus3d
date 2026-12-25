@@ -2,6 +2,15 @@
 //! top of the 3D view, for status bars, menus, consoles and cross-hairs.
 
 use crate::ImageHandle;
+use crate::texture::OPAQUE_WHITE;
+
+/// Width and height of one cell of the debug font: the glyphs of the
+/// `font8x8` crate.
+const DEBUG_CELL: u32 = 8;
+/// Cells across the debug font's image.
+const DEBUG_COLUMNS: u32 = 16;
+/// Cells down the debug font's image: 16 × 8 cells hold all of ASCII.
+const DEBUG_ROWS: u32 = 8;
 
 /// An sRGB colour with alpha, each 0–1, as user interfaces give colours.
 pub type Rgba = [f32; 4];
@@ -44,9 +53,9 @@ impl BitmapFont {
     /// The renderer's own 8 × 8 font, covering printable ASCII.
     pub const DEBUG: Self = Self {
         image: ImageHandle::DEBUG_FONT,
-        image_size: [128, 64],
-        cell: [8, 8],
-        columns: 16,
+        image_size: [DEBUG_COLUMNS * DEBUG_CELL, DEBUG_ROWS * DEBUG_CELL],
+        cell: [DEBUG_CELL; 2],
+        columns: DEBUG_COLUMNS,
         first: '\0',
         advance: None,
     };
@@ -128,32 +137,29 @@ impl Overlay {
     }
 }
 
-/// The debug font's image: 16 × 8 cells of 8 × 8 pixels, white glyphs on
-/// transparent ground.
-pub(crate) fn debug_font_rgba() -> Vec<u8> {
-    let mut rgba = vec![0u8; 128 * 64 * 4];
+/// The image of [`BitmapFont::DEBUG`]: white glyphs on transparent ground.
+pub(crate) fn debug_font_image() -> scene::Image {
+    let [width, height] = BitmapFont::DEBUG.image_size;
+    let (cell, columns, stride) = (DEBUG_CELL as usize, DEBUG_COLUMNS as usize, width as usize);
+    let mut rgba = vec![0u8; stride * height as usize * OPAQUE_WHITE.len()];
     for (index, glyph) in font8x8::legacy::BASIC_LEGACY.iter().enumerate() {
-        let (cx, cy) = ((index % 16) * 8, (index / 16) * 8);
+        let (cx, cy) = ((index % columns) * cell, (index / columns) * cell);
         for (row, bits) in glyph.iter().enumerate() {
-            for col in 0..8 {
+            for col in 0..cell {
                 if bits >> col & 1 == 1 {
-                    let i = ((cy + row) * 128 + cx + col) * 4;
-                    if let Some(p) = rgba.get_mut(i..i + 4) {
-                        p.copy_from_slice(&[255; 4]);
+                    let i = ((cy + row) * stride + cx + col) * OPAQUE_WHITE.len();
+                    if let Some(p) = rgba.get_mut(i..i + OPAQUE_WHITE.len()) {
+                        p.copy_from_slice(&OPAQUE_WHITE);
                     }
                 }
             }
         }
     }
-    rgba
-}
-
-/// sRGB-encoded 0–1 to linear.
-pub(crate) fn srgb_to_linear(v: f32) -> f32 {
-    if v <= 0.04045 {
-        v / 12.92
-    } else {
-        ((v + 0.055) / 1.055).powf(2.4)
+    scene::Image {
+        name: None,
+        width,
+        height,
+        rgba,
     }
 }
 
@@ -197,10 +203,9 @@ mod tests {
 
     #[test]
     fn debug_font_has_glyphs() {
-        let rgba = debug_font_rgba();
-        assert_eq!(rgba.len(), 128 * 64 * 4);
-        assert!(rgba.contains(&255));
-        assert!((srgb_to_linear(1.0) - 1.0).abs() < 1e-6);
-        assert!((srgb_to_linear(0.5) - 0.214).abs() < 1e-3);
+        let image = debug_font_image();
+        assert_eq!((image.width, image.height), (128, 64));
+        assert_eq!(image.rgba.len(), 128 * 64 * 4);
+        assert!(image.rgba.contains(&255));
     }
 }

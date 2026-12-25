@@ -118,6 +118,7 @@ scripts/ci.sh
 - Original game files are never committed. Tests use small files the project generates itself.
 - A file has at most 400 lines in all, comments, blank lines and tests included, so that GitHub shows it whole in a pull request. `scripts/check-file-size.sh` (part of `scripts/ci.sh`) fails on longer files. Cargo.lock files and the hand-off documents in `docs/spec/` are not checked. A file that must stay longer goes into `scripts/file-size-allowlist.txt` with its reason.
 - A function has at most 80 lines and 7 arguments (clippy's `too_many_lines` and `too_many_arguments`, set in `clippy.toml`). Group related arguments into a struct.
+- No magic numbers: a number gets a named `const` with a doc comment when it is used in more than one place, or when its meaning is not obvious where it stands (a file-format version, a record size, a tuning value, a limit). Values that explain themselves may stay literal: `0`, `1`, `2` and `0.5` in arithmetic, array lengths such as `[f32; 3]`, three corners per triangle, four bytes per RGBA pixel, a field of a `Default` impl whose name says what it is, and data in tests and in the test writers (`legacy-formats/src/writers`). Clippy cannot check this, so reviews do.
 - Claude Code sessions in this repository run `scripts/claude-post-edit.sh` after each file edit (`.claude/settings.json`): it formats Rust files and reports files over 400 lines straight away.
 
 ## Clean-room rewrite

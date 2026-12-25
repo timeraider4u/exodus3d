@@ -4,6 +4,10 @@ use scene::glam::Vec3;
 /// the lights that reach its box.
 pub const MAX_LIGHTS_PER_DRAW: usize = 16;
 
+/// A light without a range reaches as far as it is brighter than one
+/// candela divided by this.
+const RANGE_CUTOFF: f32 = 256.0;
+
 /// A point light for one frame (requirement 7.4): from a level, or moved
 /// by the game every frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -29,7 +33,7 @@ impl PointLight {
     pub fn from_scene(light: &scene::Light, position: Vec3) -> Self {
         let range = light
             .range
-            .unwrap_or_else(|| (light.intensity.max(0.0) * 256.0).sqrt());
+            .unwrap_or_else(|| (light.intensity.max(0.0) * RANGE_CUTOFF).sqrt());
         Self {
             position,
             color: light.color,

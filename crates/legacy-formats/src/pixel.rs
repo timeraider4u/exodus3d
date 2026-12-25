@@ -1,6 +1,6 @@
 //! Pixel format codes of native bitmaps and their palettes (spec 3.3).
 
-use crate::image::expand_bits;
+use crate::image::{OPAQUE, expand_bits};
 
 /// A pixel format code from spec 3.3.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -136,17 +136,17 @@ impl PixelFormat {
         let field = |shift: u32, bits: u32| expand_bits(v.wrapping_shr(shift), bits);
         // Spec 3.3: masks for packed formats, file byte order for the others.
         match self {
-            Self::Palette8 | Self::Grey8 => [byte(0), byte(0), byte(0), 255],
-            Self::Rgb555 => [field(10, 5), field(5, 5), field(0, 5), 255],
-            Self::Bgr555 => [field(0, 5), field(5, 5), field(10, 5), 255],
-            Self::Rgb565 => [field(11, 5), field(5, 6), field(0, 5), 255],
-            Self::Bgr565 => [field(0, 5), field(5, 6), field(11, 5), 255],
+            Self::Palette8 | Self::Grey8 => [byte(0), byte(0), byte(0), OPAQUE],
+            Self::Rgb555 => [field(10, 5), field(5, 5), field(0, 5), OPAQUE],
+            Self::Bgr555 => [field(0, 5), field(5, 5), field(10, 5), OPAQUE],
+            Self::Rgb565 => [field(11, 5), field(5, 6), field(0, 5), OPAQUE],
+            Self::Bgr565 => [field(0, 5), field(5, 6), field(11, 5), OPAQUE],
             Self::Argb4444 => [field(8, 4), field(4, 4), field(0, 4), field(12, 4)],
             Self::Argb1555 => [field(10, 5), field(5, 5), field(0, 5), field(15, 1)],
-            Self::Rgb888 | Self::Yuv888 | Self::RgbX8888 => [byte(0), byte(1), byte(2), 255],
-            Self::Bgr888 | Self::BgrX8888 => [byte(2), byte(1), byte(0), 255],
-            Self::XBgr8888 => [byte(3), byte(2), byte(1), 255],
-            Self::XRgb8888 => [byte(1), byte(2), byte(3), 255],
+            Self::Rgb888 | Self::Yuv888 | Self::RgbX8888 => [byte(0), byte(1), byte(2), OPAQUE],
+            Self::Bgr888 | Self::BgrX8888 => [byte(2), byte(1), byte(0), OPAQUE],
+            Self::XBgr8888 => [byte(3), byte(2), byte(1), OPAQUE],
+            Self::XRgb8888 => [byte(1), byte(2), byte(3), OPAQUE],
             Self::Abgr8888 => [byte(3), byte(2), byte(1), byte(0)],
             Self::Bgra8888 => [byte(2), byte(1), byte(0), byte(3)],
             Self::Argb8888 => [byte(1), byte(2), byte(3), byte(0)],

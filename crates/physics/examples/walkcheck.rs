@@ -21,11 +21,22 @@ use physics::{Filter, Hit, Walker, WalkerSettings, World};
 use scene::{Level, Pose};
 
 const DT: f32 = 1.0 / 60.0;
+/// Seconds walked when none are given.
+const DEFAULT_SECONDS: f32 = 120.0;
+/// Steps between turns of the random walk: two seconds.
+const TURN_STEPS: usize = 120;
+/// Walking speed and jump speed of the random walk, in metres per second.
+const WALK_SPEED: f32 = 4.0;
+/// See [`WALK_SPEED`].
+const JUMP_SPEED: f32 = 4.0;
+/// Animation samples per second when looking for a model's lowest and
+/// highest place.
+const SAMPLES_PER_SECOND: f32 = 30.0;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (folder, file, seconds) = match args.as_slice() {
-        [f, l] => (f, l, 120.0),
+        [f, l] => (f, l, DEFAULT_SECONDS),
         [f, l, s] => (f, l, s.parse::<f32>()?),
         _ => return Err("usage: walkcheck <folder> <level.glb> [seconds]".into()),
     };
@@ -85,16 +96,16 @@ fn random_walk(
     let clock = Instant::now();
     for step in 0..steps {
         let time = step as f32 * DT;
-        if step % 120 == 0 {
+        if step % TURN_STEPS == 0 {
             if step > 0 && walker.position.distance(segment_start) < 0.05 {
                 stuck += 1;
             }
             segment_start = walker.position;
             random = random.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
             let angle = (random >> 8) as f32 / (1u32 << 24) as f32 * std::f32::consts::TAU;
-            walk = Vec3::new(angle.cos(), 0.0, angle.sin()) * 4.0;
+            walk = Vec3::new(angle.cos(), 0.0, angle.sin()) * WALK_SPEED;
             if random & 3 == 0 {
-                walker.jump(4.0);
+                walker.jump(JUMP_SPEED);
             }
         }
         for model in level.moving_models() {
@@ -125,7 +136,7 @@ fn random_walk(
          on ground {:.0}% (on models {:.0}%), {stuck} stuck two-second turns of {}, left the level {escaped} times",
         100.0 * grounded as f64 / steps.max(1) as f64,
         100.0 * on_models as f64 / steps.max(1) as f64,
-        steps / 120,
+        steps / TURN_STEPS,
     );
 }
 
@@ -227,9 +238,9 @@ fn vertical_peak(
     node: usize,
     a: Mat4,
 ) -> (f32, Vec3) {
-    let samples = ((animation.end - animation.start) * 30.0).ceil() as usize;
+    let samples = ((animation.end - animation.start) * SAMPLES_PER_SECOND).ceil() as usize;
     (0..=samples)
-        .map(|i| (animation.start + i as f32 / 30.0).min(animation.end))
+        .map(|i| (animation.start + i as f32 / SAMPLES_PER_SECOND).min(animation.end))
         .filter_map(|t| {
             Some((
                 t,

@@ -4,12 +4,15 @@ use std::collections::BTreeMap;
 
 use gltf_json as json;
 use json::validation::Checked::Valid;
-use legacy_formats::bsp::surface;
+use legacy_formats::bsp::{surface, texture_flags};
 use serde_json::json as value;
 
 use super::LevelWriter;
 use crate::glb::{pbr_material, raw};
 use crate::math::{Vec3, bounds, dot, newell_normal, sub};
+
+/// The opacity of a fully opaque surface; opacity is 0–255 (spec 4.7).
+const MAX_OPACITY: f32 = 255.0;
 
 /// How a material lets the background through.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -61,11 +64,11 @@ impl LevelWriter<'_> {
                 .ok_or("missing texture")?;
             let alpha = if surface.flags & surface::TRANSPARENT == 0 {
                 Alpha::Opaque
-            } else if surface.opacity >= 255.0 {
+            } else if surface.opacity >= MAX_OPACITY {
                 Alpha::Mask
             } else {
                 // Opacity is 0–255 (spec 4.7); the cast saturates.
-                Alpha::Blend(surface.opacity.clamp(0.0, 254.0) as u8)
+                Alpha::Blend(surface.opacity.clamp(0.0, MAX_OPACITY - 1.0) as u8)
             };
             let points = level.face_vertices(face).ok_or("missing vertices")?;
             let batch = batches.entry((surface.texture, alpha)).or_default();
@@ -177,9 +180,13 @@ impl LevelWriter<'_> {
                 Some(json::material::AlphaCutoff(0.5)),
                 1.0,
             ),
-            Alpha::Blend(o) => (json::material::AlphaMode::Blend, None, f32::from(o) / 255.0),
+            Alpha::Blend(o) => (
+                json::material::AlphaMode::Blend,
+                None,
+                f32::from(o) / MAX_OPACITY,
+            ),
         };
-        let extras = value!({ "texture": name, "sky": info.is_some_and(|t| t.flags & 1 != 0) });
+        let extras = value!({ "texture": name, "sky": info.is_some_and(|t| t.flags & texture_flags::SKY != 0) });
         let material = self.glb.root.push(json::Material {
             alpha_cutoff: cutoff,
             alpha_mode: Valid(mode),

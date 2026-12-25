@@ -9,6 +9,13 @@ use serde_json::json as value;
 
 use crate::output::encode_png;
 
+/// Bytes of the `.glb` header: magic, version and total length.
+const GLB_HEADER_LEN: usize = 12;
+/// Bytes before each chunk's data: its length and type.
+const GLB_CHUNK_HEADER_LEN: usize = 8;
+/// The container version that glTF 2.0 writes.
+const GLB_VERSION: u32 = 2;
+
 /// A glTF document being built, with its binary buffer.
 pub(crate) struct Glb {
     /// The JSON document.
@@ -204,16 +211,16 @@ impl Glb {
         while !text.len().is_multiple_of(4) {
             text.push(b' ');
         }
-        let total = 12usize
-            .saturating_add(8)
+        let total = GLB_HEADER_LEN
+            .saturating_add(GLB_CHUNK_HEADER_LEN)
             .saturating_add(text.len())
-            .saturating_add(8)
+            .saturating_add(GLB_CHUNK_HEADER_LEN)
             .saturating_add(self.bin.len());
         let length =
             |n: usize| u32::try_from(n).map_err(|_| "the result is too large for .glb".to_owned());
         let mut out = Vec::with_capacity(total);
         out.extend_from_slice(b"glTF");
-        out.extend_from_slice(&2u32.to_le_bytes());
+        out.extend_from_slice(&GLB_VERSION.to_le_bytes());
         out.extend_from_slice(&length(total)?.to_le_bytes());
         out.extend_from_slice(&length(text.len())?.to_le_bytes());
         out.extend_from_slice(b"JSON");

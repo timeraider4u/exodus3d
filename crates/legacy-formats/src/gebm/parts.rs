@@ -82,7 +82,7 @@ pub(super) fn read_palette(r: &mut ByteReader<'_>) -> ParseResult<Palette> {
         return Err(invalid(at, "a palette's entries cannot be palette indices"));
     }
     let count = if flags & PALETTE_256 != 0 {
-        256
+        PALETTE_COLORS
     } else {
         let count = r.u8()?;
         if count == 0 {

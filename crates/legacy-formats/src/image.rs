@@ -1,3 +1,13 @@
+/// Alpha of a fully opaque pixel.
+pub(crate) const OPAQUE: u8 = 255;
+/// A black, fully opaque RGBA pixel: what palette indices beyond the
+/// palette are drawn as.
+pub(crate) const OPAQUE_BLACK: [u8; 4] = [0, 0, 0, OPAQUE];
+/// Colours in an 8-bit palette.
+pub(crate) const PALETTE_COLORS: usize = 256;
+/// Bytes of an 8-bit palette stored as R, G, B.
+pub(crate) const RGB_PALETTE_BYTES: usize = PALETTE_COLORS * 3;
+
 /// A decoded image with 8-bit red, green, blue and alpha per pixel.
 ///
 /// Rows run from top to bottom, pixels from left to right, with no padding.

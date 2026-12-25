@@ -1,11 +1,16 @@
 //! Reading the chunks of a compiled level (spec 4.2–4.19).
 
 use crate::error::invalid;
-use crate::image::decode_windows_1252;
+use crate::image::{RGB_PALETTE_BYTES, decode_windows_1252};
 use crate::{ByteReader, ParseResult};
 
 use super::chunk::{self, Chunk, Chunks, child, finite, index, optional_index, range, side, vec3};
 use super::entities::parse_entities;
+/// The only known version of a compiled level (spec 4.4).
+const GBSP_VERSION: i32 = 15;
+/// Bytes of a texture's zero-padded name (spec 4.11).
+const TEXTURE_NAME_LEN: usize = 32;
+
 use super::{Face, Leaf, Level, Lightmap, Model, Node, Plane, Sky, Surface, Texture};
 
 /// The largest lightmap side accepted. The spec gives 18 (spec 4.7); a
@@ -54,7 +59,7 @@ impl Level {
             textures: chunks.get(chunk::TEXTURES)?.elements(texture)?,
             texture_pixels: chunks.get(chunk::TEXTURE_PIXELS)?.bytes.to_vec(),
             palettes: chunks.get(chunk::PALETTES)?.elements(|r| {
-                let (rgb, _) = r.take(768)?.as_chunks::<3>();
+                let (rgb, _) = r.take(RGB_PALETTE_BYTES)?.as_chunks::<3>();
                 Ok(rgb.to_vec())
             })?,
             light_data: chunks.get(chunk::LIGHT_DATA)?.bytes.to_vec(),
@@ -134,8 +139,11 @@ fn header_element(r: &mut ByteReader<'_>) -> ParseResult<[u16; 8]> {
     }
     r.skip(3)?;
     let version = r.i32_le()?;
-    if version != 15 {
-        return Err(invalid(0, format!("version {version}, only 15 is known")));
+    if version != GBSP_VERSION {
+        return Err(invalid(
+            0,
+            format!("version {version}, only {GBSP_VERSION} is known"),
+        ));
     }
     let mut time = [0u16; 8];
     for t in &mut time {
@@ -295,7 +303,7 @@ fn surface(r: &mut ByteReader<'_>) -> ParseResult<Surface> {
 
 /// Spec 4.11.
 fn texture(r: &mut ByteReader<'_>) -> ParseResult<Texture> {
-    let name = r.take(32)?;
+    let name = r.take(TEXTURE_NAME_LEN)?;
     let name = name.split(|&b| b == 0).next().unwrap_or_default();
     let flags = r.u32_le()?;
     let side = |r: &mut ByteReader<'_>| -> ParseResult<u32> {

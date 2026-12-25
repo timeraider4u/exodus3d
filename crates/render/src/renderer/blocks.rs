@@ -1,8 +1,9 @@
 //! The per-draw and per-skin uniform blocks.
 
-use scene::glam::{Mat3, Mat4};
+use scene::glam::{Mat3, Mat4, Vec3};
 
 use crate::PointLight;
+use crate::model::GpuSkin;
 use crate::pipeline::{DRAW_SIZE, JOINTS_SIZE, Layouts};
 
 /// The per-draw and per-skin uniform buffers, grown as needed.
@@ -52,6 +53,26 @@ impl Blocks {
             &chosen,
         );
         block
+    }
+
+    /// Adds one skin's joint block for the node matrices `nodes` and
+    /// returns its number and a box that holds the skinned vertices.
+    pub(super) fn push_joints(&mut self, skin: &GpuSkin, nodes: &[Mat4]) -> (u32, (Vec3, Vec3)) {
+        let block = (self.joint_data.len() as u64 / JOINTS_SIZE) as u32;
+        let mut lo = Vec3::splat(f32::INFINITY);
+        let mut hi = Vec3::splat(f32::NEG_INFINITY);
+        let mut data = vec![0f32; JOINTS_SIZE as usize / 4];
+        for (i, (&joint, inverse)) in skin.joints.iter().zip(&skin.inverse_bind).enumerate() {
+            let world = nodes.get(joint).copied().unwrap_or(Mat4::IDENTITY);
+            let p = world.w_axis.truncate();
+            (lo, hi) = (lo.min(p), hi.max(p));
+            if let Some(slot) = data.get_mut(i * 16..i * 16 + 16) {
+                slot.copy_from_slice(&(world * *inverse).to_cols_array());
+            }
+        }
+        self.joint_data.extend(bytemuck::cast_slice(&data));
+        // Vertices stay near their joints; a metre of margin covers the body.
+        (block, (lo - Vec3::ONE, hi + Vec3::ONE))
     }
 
     pub(super) fn upload(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, layouts: &Layouts) {

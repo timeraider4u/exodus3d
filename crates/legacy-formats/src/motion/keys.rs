@@ -92,6 +92,30 @@ pub(super) struct RawKeys {
     values: Vec<[f32; 4]>,
 }
 
+/// Spec 5.10: `count` key times from a first time and a step.
+fn evenly_spaced_times(lines: &mut Lines<'_>, count: usize) -> ParseResult<Vec<f32>> {
+    let (at, line) = lines.next_line("the first key time and step")?;
+    let &[first, step] = floats(at, &line, 2, "key times")?.as_slice() else {
+        return Err(invalid(at, "key times need a first time and a step"));
+    };
+    let mut times = Vec::with_capacity(count);
+    let mut index = 0f32;
+    for _ in 0..count {
+        times.push(first + index * step);
+        index += 1.0;
+    }
+    Ok(times)
+}
+
+/// Spec 5.8: the axis line of a hinge rotation.
+fn hinge_axis(lines: &mut Lines<'_>) -> ParseResult<[f32; 3]> {
+    let (at, line) = lines.next_line("the hinge axis")?;
+    let &[x, y, z] = floats(at, &line, 3, "hinge axis")?.as_slice() else {
+        return Err(invalid(at, "the hinge axis needs three numbers"));
+    };
+    Ok([x, y, z])
+}
+
 /// Spec 5.10, text key list. Hinge rotations are turned into quaternions
 /// (spec 5.8). Returns the keys and the key list's interpolation code.
 pub(super) fn read_keys(lines: &mut Lines<'_>, width: usize) -> ParseResult<(RawKeys, u32)> {
@@ -116,24 +140,13 @@ pub(super) fn read_keys(lines: &mut Lines<'_>, width: usize) -> ParseResult<(Raw
     let even_times = storage & 2 != 0;
     let is_hinge = width == 4 && storage & 1 != 0;
 
-    let mut times = Vec::with_capacity(count);
-    if even_times {
-        let (at, line) = lines.next_line("the first key time and step")?;
-        let &[first, step] = floats(at, &line, 2, "key times")?.as_slice() else {
-            return Err(invalid(at, "key times need a first time and a step"));
-        };
-        let mut index = 0f32;
-        for _ in 0..count {
-            times.push(first + index * step);
-            index += 1.0;
-        }
-    }
+    let mut times = if even_times {
+        evenly_spaced_times(lines, count)?
+    } else {
+        Vec::with_capacity(count)
+    };
     let axis = if is_hinge {
-        let (at, line) = lines.next_line("the hinge axis")?;
-        let &[x, y, z] = floats(at, &line, 3, "hinge axis")?.as_slice() else {
-            return Err(invalid(at, "the hinge axis needs three numbers"));
-        };
-        Some([x, y, z])
+        Some(hinge_axis(lines)?)
     } else {
         None
     };

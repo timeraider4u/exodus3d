@@ -48,6 +48,7 @@ dbg_macro = "warn"
 todo = "warn"
 unimplemented = "warn"
 print_stdout = "warn"
+too_many_lines = "warn"
 
 [profile.release]
 strip = "debuginfo"

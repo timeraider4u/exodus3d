@@ -38,6 +38,16 @@ impl PointLight {
             lights_world: true,
         }
     }
+
+    /// Every light the scene places, as point lights.
+    #[must_use]
+    pub fn all_in(scene: &scene::Scene) -> Vec<Self> {
+        scene
+            .placed_lights()
+            .iter()
+            .filter_map(|p| Some(Self::from_scene(scene.lights.get(p.light)?, p.position)))
+            .collect()
+    }
 }
 
 /// Picks up to `max` lights that reach the box `min`–`max_corner`, the
@@ -149,5 +159,26 @@ mod tests {
         assert_eq!(PointLight::from_scene(&source, Vec3::X).range, 3.0);
         source.range = None;
         assert_eq!(PointLight::from_scene(&source, Vec3::X).range, 32.0);
+
+        // Placed by its node; a node naming a missing light is skipped.
+        let node = |light, at| scene::Node {
+            name: None,
+            transform: scene::Transform::from_translation(at),
+            parent: None,
+            children: Vec::new(),
+            mesh: None,
+            skin: None,
+            light: Some(light),
+            extras: None,
+        };
+        let scene = scene::Scene {
+            nodes: vec![node(0, Vec3::Y * 2.0), node(5, Vec3::ZERO)],
+            roots: vec![0, 1],
+            lights: vec![source],
+            ..scene::Scene::default()
+        };
+        let all = PointLight::all_in(&scene);
+        assert_eq!(all.len(), 1);
+        assert_eq!(all[0].position, Vec3::Y * 2.0);
     }
 }

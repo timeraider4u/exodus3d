@@ -68,43 +68,6 @@ fn entity(class: &str, pairs: &[(&str, &str)]) -> Option<Value> {
 }
 
 #[test]
-fn the_start_is_the_first_player_start_in_metres() {
-    let mut scene = Scene {
-        extras: Some(json!({ "metres_per_unit": 0.5 })),
-        ..Scene::default()
-    };
-    node(
-        &mut scene,
-        Vec3::ZERO,
-        Vec::new(),
-        entity("DeathMatchStart", &[("Origin", "8 8 8")]),
-    );
-    node(
-        &mut scene,
-        Vec3::ZERO,
-        Vec::new(),
-        entity("PlayerStart", &[("Origin", "2 4 6")]),
-    );
-    assert_eq!(
-        start_point(&Level::new(scene.clone())),
-        Some(Vec3::new(1.0, 2.0, 3.0))
-    );
-
-    // Without a player start, a deathmatch start; without an origin, the
-    // entity's node.
-    scene.nodes.remove(1);
-    scene.roots.pop();
-    assert_eq!(
-        start_point(&Level::new(scene.clone())),
-        Some(Vec3::splat(4.0))
-    );
-    scene.nodes[0].transform = Transform::from_translation(Vec3::new(1.0, 0.0, 0.0));
-    scene.nodes[0].extras = entity("DeathMatchStart", &[]);
-    assert_eq!(start_point(&Level::new(scene)), Some(Vec3::X));
-    assert_eq!(start_point(&Level::new(Scene::default())), None);
-}
-
-#[test]
 fn lifts_are_the_models_moving_platforms_name() {
     let mut scene = Scene::default();
     let model = |n: u32, name: &str| Some(json!({ "model": n, "entity": [["%name%", name]] }));

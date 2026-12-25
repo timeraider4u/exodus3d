@@ -157,18 +157,8 @@ impl Fly {
             .renderer()
             .upload_model(&level.scene)
             .map_err(|e| e.to_string())?;
-        let lights = level
-            .scene
-            .placed_lights()
-            .iter()
-            .filter_map(|p| {
-                Some(PointLight::from_scene(
-                    level.scene.lights.get(p.light)?,
-                    p.position,
-                ))
-            })
-            .collect();
-        if let Some(start) = start_point(level) {
+        let lights = PointLight::all_in(&level.scene);
+        if let Some(start) = level.player_start() {
             self.eye = start + Vec3::Y * 0.6;
         }
         Ok(World {
@@ -177,21 +167,6 @@ impl Fly {
             lights,
         })
     }
-}
-
-fn start_point(level: &Level) -> Option<Vec3> {
-    let e = &level.entities;
-    let id = e
-        .of_class("PlayerStart")
-        .chain(e.of_class("DeathMatchStart"))
-        .next()?;
-    e.position(id, "Origin").or_else(|| {
-        level
-            .scene
-            .nodes
-            .get(e.get(id)?.node?)
-            .map(|n| n.transform.translation)
-    })
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

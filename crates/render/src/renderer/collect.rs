@@ -2,7 +2,7 @@
 
 use std::cmp::Ordering;
 
-use scene::glam::{Mat4, Vec3};
+use scene::glam::Mat4;
 
 use super::Renderer;
 use crate::camera::Frustum;
@@ -50,27 +50,13 @@ impl Renderer {
                     continue;
                 };
                 let skin = placement.skin.and_then(|s| model.skins.get(s));
-                let mut joint_block = 0u32;
-                let mut skinned_box = None;
-                if let Some(skin) = skin {
-                    joint_block = (self.blocks.joint_data.len() as u64 / JOINTS_SIZE) as u32;
-                    let mut lo = Vec3::splat(f32::INFINITY);
-                    let mut hi = Vec3::splat(f32::NEG_INFINITY);
-                    let mut block = vec![0f32; JOINTS_SIZE as usize / 4];
-                    for (i, (&joint, inverse)) in
-                        skin.joints.iter().zip(&skin.inverse_bind).enumerate()
-                    {
-                        let world = item.nodes.get(joint).copied().unwrap_or(Mat4::IDENTITY);
-                        let p = world.w_axis.truncate();
-                        (lo, hi) = (lo.min(p), hi.max(p));
-                        if let Some(slot) = block.get_mut(i * 16..i * 16 + 16) {
-                            slot.copy_from_slice(&(world * *inverse).to_cols_array());
-                        }
+                let (joint_block, skinned_box) = match skin {
+                    Some(skin) => {
+                        let (block, b) = self.blocks.push_joints(skin, item.nodes);
+                        (block, Some(b))
                     }
-                    self.blocks.joint_data.extend(bytemuck::cast_slice(&block));
-                    // Vertices stay near their joints; a metre of margin covers the body.
-                    skinned_box = Some((lo - Vec3::ONE, hi + Vec3::ONE));
-                }
+                    None => (0, None),
+                };
                 for (p_index, primitive) in primitives.iter().enumerate() {
                     let Some(material) = model.materials.get(primitive.material) else {
                         continue;

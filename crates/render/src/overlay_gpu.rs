@@ -6,6 +6,15 @@ use crate::pipeline::texture_entries;
 /// Bytes per overlay vertex: pixel position, uv, colour.
 const VERTEX_SIZE: u64 = 8 + 8 + 16;
 
+/// Where an overlay is drawn: a view `size` pixels large, and whether the
+/// shader must encode sRGB itself.
+#[derive(Clone, Copy)]
+pub(crate) struct OverlayTarget<'a> {
+    pub(crate) view: &'a wgpu::TextureView,
+    pub(crate) size: (u32, u32),
+    pub(crate) encode_srgb: bool,
+}
+
 pub(crate) struct OverlayGpu {
     pipeline: wgpu::RenderPipeline,
     pub(crate) image_layout: wgpu::BindGroupLayout,
@@ -97,19 +106,22 @@ impl OverlayGpu {
         }
     }
 
-    /// Draws the overlay over what `view` holds. Returns the quads drawn.
-    #[allow(clippy::too_many_arguments)]
+    /// Draws the overlay over what the target holds. Returns the quads
+    /// drawn.
     pub(crate) fn draw(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
-        view: &wgpu::TextureView,
-        size: (u32, u32),
-        encode_srgb: bool,
+        target: &OverlayTarget<'_>,
         overlay: &Overlay,
         images: &[Option<wgpu::BindGroup>],
     ) -> u32 {
+        let OverlayTarget {
+            view,
+            size,
+            encode_srgb,
+        } = *target;
         let quads: Vec<_> = overlay
             .quads
             .iter()

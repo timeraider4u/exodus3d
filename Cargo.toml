@@ -32,6 +32,9 @@ web-sys = "0.3.107"
 rapier3d = { version = "0.36.1", default-features = false, features = ["dim3", "f32", "std"] }
 # Only the sound-device backend: `.wav` files are decoded by the audio crate itself.
 kira = { version = "0.12.6", default-features = false, features = ["cpal"] }
+# X11 and Wayland, without the drawn Wayland title bar (its crates are BSD-licensed).
+winit = { version = "0.30.13", default-features = false, features = ["rwh_06", "x11", "wayland", "wayland-dlopen"] }
+web-time = "1.1.0"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

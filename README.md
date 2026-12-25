@@ -29,8 +29,9 @@ textures to PNG, of compiled levels and actors to glTF, and of editable levels t
 | `crates/render` | The renderer on wgpu, within WebGL2 limits: textured meshes, point lights, skinned actors, transparency, fog, a 2D overlay with bitmap-font text | Usable; `cargo run -p render --example snapshot -- <folder> <level.glb> [actor.glb] <out>` renders a level to PNG files |
 | `crates/physics` | Collision on rapier3d: box sweeps and ray tests against a level, doors and lifts at their current place, actor boxes, and a walking character that slides along walls, climbs steps and rides lifts | Usable; `cargo run --release -p physics --example walkcheck -- <folder> <level.glb>` walks a character through a level and reports |
 | `crates/audio` | Sound on kira: `.wav` files decoded into memory, played once or looping with volume, pan and rate, many at once under a master volume and mute, and a helper that sets volume, pan and rate from where a sound is | Usable; `cargo run --release -p audio --example soundcheck -- <folder> [file.wav]` decodes every sound in a folder and plays one |
+| `crates/runtime` | Window, game loop and input on winit: a fixed update step, keyboard and mouse, mouse look with a captured pointer, loading while the game runs, and frame statistics; the same code runs in browsers | Usable; `cargo run --release -p runtime --example flythrough -- <folder> <level.glb>` flies through a level in a window |
 
-The other engine crates (`runtime`, `brush`), the editor and the
+The other engine crate (`brush`), the editor and the
 example game in `examples/arena` follow in later milestones.
 
 ## Building

@@ -13,5 +13,8 @@ audio = { path = "../../crates/audio" }
 physics = { path = "../../crates/physics" }
 runtime = { path = "../../crates/runtime" }
 
+[dev-dependencies]
+serde_json.workspace = true
+
 [lints]
 workspace = true

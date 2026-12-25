@@ -1,21 +1,38 @@
-//! Doors and lifts: each moving model plays its motion forward when the
-//! player comes near, waits, and plays it back once the player has left.
-//! These are the walker's own simple rules, not a game's.
+//! Doors and lifts. In the converted levels each motion is a round trip:
+//! the model starts at rest, moves furthest away at some "peak" time (a
+//! door fully open, a lift at the top), and is back at rest at the end.
+//!
+//! The walker's own simple rule, not a game's: once triggered, a model
+//! plays to its peak, waits there while the player is present and for
+//! [`HOLD`] seconds after, then plays on back to rest. A door is
+//! triggered and held by the player coming near, a lift by the player
+//! standing on it. On the way back a model that would hit the player
+//! waits (requirement 4.4), and a door the player comes back to opens
+//! again.
 
-/// Seconds a door stays open after the player has left.
-pub(crate) const HOLD_OPEN: f32 = 2.0;
+/// Seconds a model waits at its peak after the player has left.
+pub(crate) const HOLD: f32 = 2.0;
 
-/// Where a door is in its motion.
+/// What starts and holds a model.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Trigger {
+    /// The player comes near (doors, and models of no known class).
+    Near,
+    /// The player stands on it (lifts).
+    StandOn,
+}
+
+/// Where a model is in its round trip.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Phase {
-    /// At the start of its motion.
-    Closed,
-    /// Playing forward.
-    Opening,
-    /// At the end of its motion, for this many seconds without the player near.
-    Open(f32),
-    /// Playing backward.
-    Closing,
+    /// At rest, at the start of its motion.
+    Rest,
+    /// Moving towards the peak.
+    Out,
+    /// At the peak, for this many seconds without the player present.
+    Peak(f32),
+    /// Moving from the peak back to rest.
+    Back,
 }
 
 /// One moving model's motion state.
@@ -23,73 +40,77 @@ pub(crate) enum Phase {
 pub(crate) struct Door {
     /// Motion time, between `start` and `end`.
     pub(crate) time: f32,
-    /// Where it is.
     pub(crate) phase: Phase,
+    pub(crate) trigger: Trigger,
     start: f32,
+    peak: f32,
     end: f32,
-    looped: bool,
 }
 
 impl Door {
-    /// A closed door whose motion runs from `start` to `end` seconds. A
-    /// looped motion plays all the time.
-    pub(crate) fn new(start: f32, end: f32, looped: bool) -> Self {
+    /// A model at rest whose motion runs from `start` to `end` and is
+    /// furthest from rest at `peak`.
+    pub(crate) fn new(trigger: Trigger, start: f32, peak: f32, end: f32) -> Self {
+        let end = end.max(start);
         Self {
             time: start,
-            phase: Phase::Closed,
+            phase: Phase::Rest,
+            trigger,
             start,
-            end: end.max(start),
-            looped,
+            peak: peak.clamp(start, end),
+            end,
         }
     }
 
-    /// Advances by `dt` seconds. `near` says whether the player is close
-    /// enough to open it. Returns whether the door started to move.
-    pub(crate) fn advance(&mut self, near: bool, dt: f32) -> bool {
-        if self.looped {
-            let length = (self.end - self.start).max(f32::EPSILON);
-            self.time = self.start + (self.time - self.start + dt).rem_euclid(length);
-            self.phase = Phase::Opening;
-            return false;
-        }
+    /// Advances by `dt` seconds. `present` says whether the player
+    /// triggers or holds it now; `blocked` whether its next step back would
+    /// hit the player. Returns whether it started to move out.
+    pub(crate) fn advance(&mut self, present: bool, blocked: bool, dt: f32) -> bool {
+        let mut started = false;
         let was = self.phase;
         self.phase = match self.phase {
-            Phase::Closed if near => Phase::Opening,
-            Phase::Closing if near => Phase::Opening,
-            Phase::Open(_) if near => Phase::Open(0.0),
-            Phase::Open(waited) if waited + dt >= HOLD_OPEN => Phase::Closing,
-            Phase::Open(waited) => Phase::Open(waited + dt),
+            Phase::Rest if present => {
+                started = true;
+                Phase::Out
+            }
+            Phase::Back if present && self.trigger == Trigger::Near => Phase::Out,
+            Phase::Peak(_) if present => Phase::Peak(0.0),
+            Phase::Peak(waited) if waited + dt >= HOLD => Phase::Back,
+            Phase::Peak(waited) => Phase::Peak(waited + dt),
             other => other,
         };
-        // A door starts moving on the step after it changes direction.
+        // A model starts moving on the step after it changes direction.
         let turned = std::mem::discriminant(&was) != std::mem::discriminant(&self.phase);
         match self.phase {
             _ if turned => {}
-            Phase::Opening => {
-                self.time = (self.time + dt).min(self.end);
-                if self.time >= self.end {
-                    self.phase = Phase::Open(0.0);
+            Phase::Out => {
+                // Coming back from the return leg runs the motion backwards
+                // to the peak, which shows the same path.
+                if self.time > self.peak {
+                    self.time = (self.time - dt).max(self.peak);
+                } else {
+                    self.time = (self.time + dt).min(self.peak);
+                }
+                if self.time == self.peak {
+                    self.phase = Phase::Peak(0.0);
                 }
             }
-            Phase::Closing => {
-                self.time = (self.time - dt).max(self.start);
-                if self.time <= self.start {
-                    self.phase = Phase::Closed;
+            Phase::Back if !blocked => {
+                self.time = (self.time + dt).min(self.end);
+                if self.time >= self.end {
+                    self.time = self.start;
+                    self.phase = Phase::Rest;
                 }
             }
             _ => {}
         }
-        matches!(was, Phase::Closed | Phase::Open(_))
-            && matches!(self.phase, Phase::Opening | Phase::Closing)
+        started
     }
 
-    /// The door would close on someone: it opens again instead, from where
-    /// it was before this step (requirement 4.4).
-    pub(crate) fn blocked(&mut self, previous_time: f32) {
-        if self.phase == Phase::Closing || self.phase == Phase::Closed {
-            self.time = previous_time;
-            self.phase = Phase::Opening;
-        }
+    /// The motion time one step of `dt` later on the way back, to test
+    /// whether that step would hit the player.
+    pub(crate) fn next_back_time(&self, dt: f32) -> Option<f32> {
+        (self.phase == Phase::Back).then(|| (self.time + dt).min(self.end))
     }
 }
 
@@ -97,63 +118,71 @@ impl Door {
 mod tests {
     use super::*;
 
+    fn door() -> Door {
+        Door::new(Trigger::Near, 0.0, 1.0, 2.0)
+    }
+
     #[test]
-    fn opens_near_holds_and_closes() {
-        let mut d = Door::new(0.0, 1.0, false);
-        assert!(!d.advance(false, 0.5));
-        assert_eq!((d.phase, d.time), (Phase::Closed, 0.0));
-        assert!(d.advance(true, 0.5));
-        assert_eq!((d.phase, d.time), (Phase::Opening, 0.0));
-        d.advance(true, 0.5);
+    fn plays_to_the_peak_holds_and_returns() {
+        let mut d = door();
+        assert!(!d.advance(false, false, 0.5));
+        assert_eq!((d.phase, d.time), (Phase::Rest, 0.0));
+        assert!(d.advance(true, false, 0.5));
+        assert_eq!((d.phase, d.time), (Phase::Out, 0.0));
+        d.advance(true, false, 0.5);
         assert_eq!(d.time, 0.5);
-        d.advance(true, 0.6);
-        assert_eq!((d.phase, d.time), (Phase::Open(0.0), 1.0));
-        // Stays open while the player is near, then waits HOLD_OPEN.
-        d.advance(true, 5.0);
-        assert_eq!(d.phase, Phase::Open(0.0));
-        d.advance(false, 1.0);
-        assert_eq!(d.phase, Phase::Open(1.0));
-        assert!(d.advance(false, 1.0));
-        assert_eq!(d.phase, Phase::Closing);
-        d.advance(false, 0.5);
-        d.advance(false, 0.6);
-        assert_eq!((d.phase, d.time), (Phase::Closed, 0.0));
+        d.advance(true, false, 0.6);
+        assert_eq!((d.phase, d.time), (Phase::Peak(0.0), 1.0));
+        d.advance(true, false, 5.0);
+        assert_eq!(d.phase, Phase::Peak(0.0));
+        d.advance(false, false, 1.0);
+        assert_eq!(d.phase, Phase::Peak(1.0));
+        d.advance(false, false, 1.0);
+        assert_eq!((d.phase, d.time), (Phase::Back, 1.0));
+        assert_eq!(d.next_back_time(0.25), Some(1.25));
+        d.advance(false, false, 0.5);
+        assert_eq!(d.time, 1.5);
+        d.advance(false, false, 0.6);
+        assert_eq!((d.phase, d.time), (Phase::Rest, 0.0));
+        assert_eq!(d.next_back_time(0.25), None);
+    }
+
+    /// A door at its peak, then on its way back by `back` seconds.
+    fn returning(trigger: Trigger, back: f32) -> Door {
+        let mut d = Door::new(trigger, 0.0, 1.0, 2.0);
+        d.advance(true, false, 0.0);
+        d.advance(true, false, 1.0);
+        d.advance(false, false, HOLD);
+        d.advance(false, false, back);
+        d
     }
 
     #[test]
-    fn coming_back_while_closing_opens_again() {
-        let mut d = Door::new(0.0, 1.0, false);
-        d.advance(true, 0.0);
-        d.advance(true, 2.0);
-        d.advance(false, HOLD_OPEN);
-        d.advance(false, 0.25);
-        assert_eq!(d.phase, Phase::Closing);
-        d.advance(true, 0.1);
-        assert_eq!(d.phase, Phase::Opening);
+    fn a_blocked_model_waits_on_the_way_back() {
+        let mut d = returning(Trigger::Near, 0.3);
+        assert_eq!((d.phase, d.time), (Phase::Back, 1.3));
+        d.advance(false, true, 0.3);
+        assert_eq!((d.phase, d.time), (Phase::Back, 1.3));
     }
 
     #[test]
-    fn a_blocked_door_opens_again() {
-        let mut d = Door::new(0.0, 1.0, false);
-        d.advance(true, 0.0);
-        d.advance(true, 2.0);
-        d.advance(false, HOLD_OPEN);
-        d.advance(false, 0.0);
-        let before = d.time;
-        d.advance(false, 0.1);
-        d.blocked(before);
-        assert_eq!((d.phase, d.time), (Phase::Opening, before));
-        // An opening door is not affected.
-        d.blocked(0.0);
-        assert_eq!(d.time, before);
+    fn a_door_opens_again_but_a_lift_goes_on_down() {
+        let mut d = returning(Trigger::Near, 0.5);
+        d.advance(true, false, 0.1);
+        assert_eq!((d.phase, d.time), (Phase::Out, 1.5));
+        d.advance(true, false, 0.25);
+        assert_eq!(d.time, 1.25);
+        d.advance(true, false, 1.0);
+        assert_eq!((d.phase, d.time), (Phase::Peak(0.0), 1.0));
+
+        let mut lift = returning(Trigger::StandOn, 0.25);
+        lift.advance(true, false, 0.25);
+        assert_eq!((lift.phase, lift.time), (Phase::Back, 1.5));
     }
 
     #[test]
-    fn looped_motions_always_play() {
-        let mut d = Door::new(1.0, 3.0, true);
-        assert!(!d.advance(false, 2.5));
-        assert!((d.time - 1.5).abs() < 1e-6);
-        let empty = Door::new(2.0, 1.0, false);
-        assert_eq!(empty.end, 2.0);
+    fn odd_times_are_kept_in_order() {
+        let d = Door::new(Trigger::Near, 2.0, 5.0, 1.0);
+        assert_eq!((d.end, d.peak), (2.0, 2.0));
     }
 }

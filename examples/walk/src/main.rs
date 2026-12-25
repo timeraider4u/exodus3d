@@ -6,11 +6,13 @@
 //!
 //! All files are named relative to `<folder>`. The player starts at the
 //! level's start point and walks with collision: sliding along walls,
-//! climbing steps, falling, jumping and riding lifts. Every door and lift
-//! plays its motion when the player comes near and plays it back after the
-//! player has left. An actor, if given, stands in front of the start and
-//! plays its motions one after another. A sound, if given, plays at each
-//! door or lift as it starts to move, placed by the positional helper.
+//! climbing steps, falling, jumping and riding lifts. A door opens when
+//! the player comes near and a lift ("MovingPlat") rises when the player
+//! stands on it; each waits at its far point while the player is there and
+//! returns 2 s after (see `doors.rs`). An actor, if given, stands in front
+//! of the start and plays its motions one after another. A sound, if given,
+//! plays at each door or lift as it starts to move and follows it, placed
+//! by the positional helper.
 //!
 //! Click for mouse look; W, A, S, D walk, Shift runs, Space jumps, R goes
 //! back to the start. Escape frees the pointer, a second Escape quits.
@@ -21,8 +23,8 @@ use std::rc::Rc;
 
 use assets::{AssetPath, DiskSource};
 use audio::{Audio, Emitter, Listener, PlaySettings, Sound};
-use doors::Door;
-use physics::{Filter, Walker, WalkerSettings, World};
+use doors::{Door, Trigger};
+use physics::{Filter, Hit, Walker, WalkerSettings, World};
 use runtime::glam::{EulerRot, Mat4, Quat, Vec3};
 use runtime::render::{
     BitmapFont, Camera, DrawItem, Frame, ModelHandle, Overlay, PointLight, WHITE,
@@ -35,14 +37,23 @@ const RUN_SPEED: f32 = 7.0;
 const JUMP_SPEED: f32 = 4.5;
 const EYE_HEIGHT: f32 = 1.6;
 const LOOK_SPEED: f32 = 0.0025;
-/// How close, in metres from its box, the player must come to open a door.
+/// How close, in metres from its box at rest, the player must come to open a door.
 const OPEN_DISTANCE: f32 = 2.0;
 /// Minimum distance of door sounds for the positional helper.
 const SOUND_DISTANCE: f32 = 3.0;
 
-/// A door or lift: its model, node and animation, its motion state, and its
-/// box at rest.
-type DoorModel = (ModelId, usize, usize, Door, (Vec3, Vec3));
+/// A door or lift.
+struct DoorModel {
+    id: ModelId,
+    node: usize,
+    animation: usize,
+    door: Door,
+    /// Its box at rest.
+    lo: Vec3,
+    hi: Vec3,
+    /// Its sound, while that plays.
+    sound: Option<audio::Playing>,
+}
 
 /// Everything loaded from disk.
 struct Loaded {
@@ -59,7 +70,8 @@ struct Playing {
     start: Vec3,
     doors: Vec<DoorModel>,
     level_model: ModelHandle,
-    nodes: Vec<runtime::glam::Mat4>,
+    nodes: Vec<Mat4>,
+    rest: Vec<Mat4>,
     lights: Vec<PointLight>,
     actor: Option<(Scene, ModelHandle, Vec3, f32)>,
     sound: Option<Sound>,
@@ -129,31 +141,8 @@ impl Game for Walk {
             p.walker.position = p.start;
             p.walker.velocity = Vec3::ZERO;
         }
-        if let (Some(audio), Some(sound)) = (&mut self.audio, &p.sound) {
-            let eye = p.walker.position + Vec3::Y * EYE_HEIGHT;
-            let listener = Listener {
-                position: eye,
-                forward: turn * Vec3::NEG_Z,
-            };
-            for at in started {
-                let blocked = p
-                    .world
-                    .ray(
-                        eye,
-                        at,
-                        &Filter {
-                            ignore_models: true,
-                            ignore_actors: true,
-                            ..Filter::default()
-                        },
-                    )
-                    .is_some();
-                let emitter = Emitter {
-                    blocked,
-                    ..Emitter::at(at, SOUND_DISTANCE)
-                };
-                let _ = audio.play(sound, PlaySettings::once(listener.hear(&emitter)));
-            }
+        if let Some(audio) = &mut self.audio {
+            p.play_sounds(audio, &started, turn * Vec3::NEG_Z);
         }
     }
 
@@ -287,18 +276,27 @@ impl Playing {
             })
             .collect();
         let rest = level.scene.world_matrices();
+        let triggers = model_triggers(&level);
         let doors = level
             .moving_models()
             .filter_map(|m| {
-                let a = level.scene.animations.get(m.animation?)?;
-                let bounds = model_bounds(&level.scene, m.node, rest.get(m.node)?)?;
-                Some((
-                    m.id,
-                    m.node,
-                    m.animation?,
-                    Door::new(a.start, a.end, a.looped()),
-                    bounds,
-                ))
+                let animation = m.animation?;
+                let a = level.scene.animations.get(animation)?;
+                let (lo, hi) = model_bounds(&level.scene, m.node, rest.get(m.node)?)?;
+                let trigger = triggers
+                    .iter()
+                    .find(|(id, _)| *id == m.id)
+                    .map_or(Trigger::Near, |(_, t)| *t);
+                let peak = peak_time(&level.scene, m.node, animation, lo, hi);
+                Some(DoorModel {
+                    id: m.id,
+                    node: m.node,
+                    animation,
+                    door: Door::new(trigger, a.start, peak, a.end),
+                    lo,
+                    hi,
+                    sound: None,
+                })
             })
             .collect();
         let actor = match actor {
@@ -319,7 +317,8 @@ impl Playing {
             start,
             doors,
             level_model,
-            nodes: rest,
+            nodes: rest.clone(),
+            rest,
             lights,
             actor,
             sound,
@@ -328,47 +327,136 @@ impl Playing {
         Ok(playing)
     }
 
-    /// Advances every door by `dt` and places the models. Returns where the
-    /// doors are that started to move.
-    fn move_doors(&mut self, dt: f32) -> Vec<Vec3> {
+    /// Advances every door and lift by `dt` and places the models.
+    /// Returns the indices of those that started to move.
+    fn move_doors(&mut self, dt: f32) -> Vec<usize> {
         let feet = self.walker.position;
+        let standing_on = match self.walker.ground().map(|g| g.hit) {
+            Some(Hit::Model(id)) => Some(id),
+            _ => None,
+        };
         let mut started = Vec::new();
-        let before: Vec<f32> = self.doors.iter().map(|d| d.3.time).collect();
-        for (_, _, _, door, (lo, hi)) in &mut self.doors {
-            let near = feet.clamp(*lo, *hi).distance(feet) < OPEN_DISTANCE;
-            if door.advance(near, dt) {
-                started.push((*lo + *hi) * 0.5);
+        for i in 0..self.doors.len() {
+            let d = &self.doors[i];
+            let present = match d.door.trigger {
+                Trigger::Near => feet.clamp(d.lo, d.hi).distance(feet) < OPEN_DISTANCE,
+                Trigger::StandOn => standing_on == Some(d.id),
+            };
+            // On the way back, a model that would hit the player waits (4.4).
+            let blocked = d.door.next_back_time(dt).is_some_and(|t| {
+                let matrices = self.pose_with(i, t);
+                matrices
+                    .get(d.node)
+                    .is_some_and(|m| !self.world.model_blockers(d.id, *m).is_empty())
+            });
+            if self.doors[i].door.advance(present, blocked, dt) {
+                started.push(i);
             }
         }
-        let mut matrices = self.pose();
-        // A door that would close on the player opens again (4.4).
-        let mut blocked = false;
-        for ((id, node, _, door, _), previous) in self.doors.iter_mut().zip(before) {
-            if let Some(m) = matrices.get(*node)
-                && !self.world.model_blockers(*id, *m).is_empty()
-                && door.time < previous
-            {
-                door.blocked(previous);
-                blocked = true;
-            }
-        }
-        if blocked {
-            matrices = self.pose();
-        }
+        let matrices = self.pose_with(usize::MAX, 0.0);
         self.world.place_models(&self.level, &matrices);
         self.nodes = matrices;
         started
     }
 
-    fn pose(&self) -> Vec<Mat4> {
+    /// The level's node matrices with every model at its motion time, but
+    /// model `index` at `time`.
+    fn pose_with(&self, index: usize, time: f32) -> Vec<Mat4> {
         let mut pose = Pose::rest(&self.level.scene);
-        for (_, _, animation, door, _) in &self.doors {
-            if let Some(a) = self.level.scene.animations.get(*animation) {
-                pose.apply(a, door.time, 1.0);
+        for (i, d) in self.doors.iter().enumerate() {
+            if let Some(a) = self.level.scene.animations.get(d.animation) {
+                let t = if i == index { time } else { d.door.time };
+                pose.apply(a, t, 1.0);
             }
         }
         pose.world_matrices(&self.level.scene, Mat4::IDENTITY)
     }
+
+    /// Starts the sound of the models in `started` and moves every playing
+    /// sound with its model and the listener (requirement 5.3).
+    fn play_sounds(&mut self, audio: &mut Audio, started: &[usize], forward: Vec3) {
+        let Some(sound) = &self.sound else {
+            return;
+        };
+        let eye = self.walker.position + Vec3::Y * EYE_HEIGHT;
+        let listener = Listener {
+            position: eye,
+            forward,
+        };
+        let probe = Filter {
+            ignore_models: true,
+            ignore_actors: true,
+            ..Filter::default()
+        };
+        for (i, d) in self.doors.iter_mut().enumerate() {
+            let moved = match (self.nodes.get(d.node), self.rest.get(d.node)) {
+                (Some(now), Some(rest)) => now.w_axis.truncate() - rest.w_axis.truncate(),
+                _ => Vec3::ZERO,
+            };
+            let at = (d.lo + d.hi) * 0.5 + moved;
+            let emitter = Emitter {
+                blocked: self.world.ray(eye, at, &probe).is_some(),
+                ..Emitter::at(at, SOUND_DISTANCE)
+            };
+            let mix = listener.hear(&emitter);
+            if started.contains(&i) {
+                if let Some(old) = &mut d.sound {
+                    old.stop();
+                }
+                d.sound = audio.play(sound, PlaySettings::once(mix)).ok();
+            } else if let Some(playing) = &mut d.sound {
+                if playing.is_playing() {
+                    playing.set_mix(mix);
+                } else {
+                    d.sound = None;
+                }
+            }
+        }
+    }
+}
+
+/// Which models are lifts: those a "MovingPlat" entity names. Doors and
+/// models no entity names open when the player comes near.
+fn model_triggers(level: &Level) -> Vec<(ModelId, Trigger)> {
+    let e = &level.entities;
+    e.of_class("MovingPlat")
+        .filter_map(|id| Some((e.model(id, "Model")?, Trigger::StandOn)))
+        .chain(
+            e.of_class("Door")
+                .filter_map(|id| Some((e.model(id, "Model")?, Trigger::Near))),
+        )
+        .collect()
+}
+
+/// The motion time at which a model is furthest from its rest place,
+/// sampled 30 times a second: a door fully open, a lift at the top.
+fn peak_time(scene: &Scene, node: usize, animation: usize, lo: Vec3, hi: Vec3) -> f32 {
+    let Some(a) = scene.animations.get(animation) else {
+        return 0.0;
+    };
+    let at = |t: f32| {
+        let mut pose = Pose::rest(scene);
+        pose.apply(a, t, 1.0);
+        pose.world_matrices(scene, Mat4::IDENTITY)
+            .get(node)
+            .copied()
+            .unwrap_or(Mat4::IDENTITY)
+    };
+    let rest = at(a.start).inverse();
+    let samples = ((a.end - a.start) * 30.0).ceil().max(1.0) as usize;
+    (0..=samples)
+        .map(|i| (a.start + i as f32 / 30.0).min(a.end))
+        .map(|t| {
+            // How far the box corners have moved from rest.
+            let m = at(t) * rest;
+            let moved = m.transform_point3(lo).distance(lo) + m.transform_point3(hi).distance(hi);
+            (t, moved)
+        })
+        .fold(
+            (a.start, f32::MIN),
+            |best, s| if s.1 > best.1 { s } else { best },
+        )
+        .0
 }
 
 /// A place for the actor: up to 3 m from the start, in whichever of four

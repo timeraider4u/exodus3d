@@ -1,0 +1,17 @@
+[package]
+name = "arena"
+description = "A small, original first-person arena game: walk through a generated test level, open doors, ride a lift and collect the crystals."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+audio = { path = "../../crates/audio" }
+physics = { path = "../../crates/physics" }
+runtime = { path = "../../crates/runtime" }
+serde_json.workspace = true
+
+[lints]
+workspace = true

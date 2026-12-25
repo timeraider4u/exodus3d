@@ -1,0 +1,22 @@
+[package]
+name = "render"
+description = "The renderer: draws scenes, lights, fog and a 2D overlay with wgpu, within WebGL2 limits."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+bytemuck.workspace = true
+font8x8.workspace = true
+scene = { path = "../scene" }
+wgpu.workspace = true
+
+[dev-dependencies]
+pollster.workspace = true
+png.workspace = true
+assets = { path = "../assets" }
+
+[lints]
+workspace = true

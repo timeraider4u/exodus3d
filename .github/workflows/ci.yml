@@ -11,6 +11,8 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   RUST_TOOLCHAIN: 1.100.1
+  # The renderer's GPU tests fail instead of skipping when no adapter is found.
+  RENDER_TESTS_REQUIRE_GPU: 1
 
 jobs:
   checks:
@@ -24,6 +26,11 @@ jobs:
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal \
             --component rustfmt,clippy --target wasm32-unknown-unknown
           rustup default "$RUST_TOOLCHAIN"
+
+      - name: Install a software Vulkan driver for the GPU tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
 
       - name: Install cargo-deny
         run: cargo install --locked cargo-deny
@@ -45,6 +52,11 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-llvm-cov
+
+      - name: Install a software Vulkan driver for the GPU tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
 
       # Native code only: the browser-only sources are not built here.
       - name: Measure test coverage

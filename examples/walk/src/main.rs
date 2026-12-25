@@ -39,8 +39,11 @@ const EYE_HEIGHT: f32 = 1.6;
 const LOOK_SPEED: f32 = 0.0025;
 /// How close, in metres from its box at rest, the player must come to open a door.
 const OPEN_DISTANCE: f32 = 2.0;
-/// Minimum distance of door sounds for the positional helper.
-const SOUND_DISTANCE: f32 = 3.0;
+/// Minimum distance of door sounds for the positional helper: full volume
+/// up to 1 m, silent beyond 10 m (requirement 5.3). With 3 m a door was
+/// still at 77% of full volume 10 m away and sounded close (SPEC_QUESTIONS
+/// Q-004 asks how the original turned that volume into loudness).
+const SOUND_DISTANCE: f32 = 1.0;
 
 /// A door or lift.
 struct DoorModel {
@@ -306,6 +309,10 @@ impl Playing {
                     .upload_model(&scene)
                     .map_err(|e| e.to_string())?;
                 let (at, facing) = open_spot(&world, start);
+                // A person-sized box, as the player's, so that the player
+                // and doors collide with the actor.
+                let size = WalkerSettings::default();
+                world.add_actor(at, size.min, size.max);
                 Some((scene, model, at, facing))
             }
             None => None,

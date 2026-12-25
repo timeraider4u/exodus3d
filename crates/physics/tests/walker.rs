@@ -174,3 +174,16 @@ fn rides_a_lift() {
     );
     assert!(walker.on_ground());
 }
+
+#[test]
+fn is_stopped_by_another_actor() {
+    let mut w = world(&[]);
+    let s = WalkerSettings::default();
+    // A person-sized actor 2 m ahead, as the level walker places one.
+    w.add_actor(v(2.0, 0.0, 0.0), s.min, s.max);
+    let mut walker = Walker::in_world(&mut w, s, Vec3::ZERO);
+    run(&mut walker, &mut w, v(3.0, 0.0, 0.0), 2.0);
+    // The two 0.6 m boxes meet at x = 1.4.
+    let p = walker.position;
+    assert!(p.x < 1.4 && p.x > 1.39, "{p:?}");
+}

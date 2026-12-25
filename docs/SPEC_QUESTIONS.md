@@ -60,3 +60,25 @@ rate "is 1 + speed ÷ 331".
   metres per second, positive when the sound comes closer, and 331 is taken
   as metres per second (`crates/audio/src/positional.rs`).
 
+
+## Q-004: How a volume of 0–1 becomes loudness (ENGINE_REQUIREMENTS 5.1, 5.3)
+
+Requirement 5.1 gives volume as a number from 0 to 1, and 5.3 lowers it by
+0.1 for every minimum distance *m* beyond the first. It does not say how
+that number reaches the speakers.
+
+1. Is the volume an amplitude factor (0.5 = half the signal, about −6 dB), or
+   is it spread over a decibel range (for example 0 = −100 dB, 1 = 0 dB, as
+   DirectSound's attenuation runs), so that each step of 0.1 is the same
+   number of decibels?
+2. If a decibel range, which one?
+
+- Samples: none; sounds are played by the game, and no sample records a
+  volume.
+- Why it matters: as an amplitude, 5.3 fades very gently. At 0.77 a sound is
+  only about 2 dB quieter, so a door 10 m away with *m* = 3 m sounded as if it
+  were near (owner's hand test, 2026-12-25). On a decibel scale the same
+  formula fades much faster.
+- Until answered: volume is an amplitude factor (`crates/audio/src/mixer.rs`,
+  20 × log10 of the volume), and the level walker uses *m* = 1 m for door
+  sounds, so they are silent beyond 10 m.

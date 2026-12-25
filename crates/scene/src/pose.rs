@@ -172,4 +172,55 @@ mod tests {
         let tip = world[1].transform_point3(Vec3::ZERO);
         assert!(tip.abs_diff_eq(Vec3::new(0.0, 1.0, 1.0), 1e-6), "{tip}");
     }
+
+    #[test]
+    fn rotation_and_scale_channels_pose_their_node() {
+        let scene = two_bones();
+        let mut pose = Pose::rest(&scene);
+        let quarter = Quat::from_rotation_z(std::f32::consts::FRAC_PI_2);
+        let step = |keys| Channel { node: 1, keys };
+        let animation = Animation {
+            channels: vec![
+                step(Keys::Rotation(Track {
+                    times: vec![0.0],
+                    values: vec![quarter],
+                    interpolation: Interpolation::Step,
+                })),
+                step(Keys::Scale(Track {
+                    times: vec![0.0],
+                    values: vec![Vec3::splat(3.0)],
+                    interpolation: Interpolation::Step,
+                })),
+                // A node the scene does not have, and a track with no keys.
+                Channel {
+                    node: 99,
+                    keys: Keys::Scale(Track {
+                        times: vec![0.0],
+                        values: vec![Vec3::ZERO],
+                        interpolation: Interpolation::Step,
+                    }),
+                },
+                step(Keys::Translation(Track {
+                    times: Vec::new(),
+                    values: Vec::new(),
+                    interpolation: Interpolation::Linear,
+                })),
+            ],
+            ..lift(Vec3::ZERO)
+        };
+        pose.apply(&animation, 0.0, 1.0);
+        let local = pose.locals()[1];
+        assert!(
+            local.rotation.abs_diff_eq(quarter, 1e-6),
+            "{}",
+            local.rotation
+        );
+        assert!(
+            local.scale.abs_diff_eq(Vec3::splat(3.0), 1e-6),
+            "{}",
+            local.scale
+        );
+        assert_eq!(local.translation, scene.nodes[1].transform.translation);
+        assert_eq!(pose.locals().len(), scene.nodes.len());
+    }
 }

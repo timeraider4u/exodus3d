@@ -28,13 +28,15 @@ textures to PNG, of compiled levels and actors to glTF, and of editable levels t
 | `crates/scene` | Engine-side scene data from `.glb` files: meshes, materials, lights, skins, animations, poses, and level models and entities with typed fields | Usable; `cargo run -p scene --example inspect -- <folder> <file.glb>` prints what it reads |
 | `crates/render` | The renderer on wgpu, within WebGL2 limits: textured meshes, point lights, skinned actors, transparency, fog, a 2D overlay with bitmap-font text | Usable; `cargo run -p render --example snapshot -- <folder> <level.glb> [actor.glb] <out>` renders a level to PNG files |
 | `crates/physics` | Collision on rapier3d: box sweeps and ray tests against a level, doors and lifts at their current place, actor boxes, and a walking character that slides along walls, climbs steps and rides lifts | Usable; `cargo run --release -p physics --example walkcheck -- <folder> <level.glb>` walks a character through a level and reports |
+| `crates/audio` | Sound on kira: `.wav` files decoded into memory, played once or looping with volume, pan and rate, many at once under a master volume and mute, and a helper that sets volume, pan and rate from where a sound is | Usable; `cargo run --release -p audio --example soundcheck -- <folder> [file.wav]` decodes every sound in a folder and plays one |
 
-The other engine crates (`audio`, `runtime`, `brush`), the editor and the
+The other engine crates (`runtime`, `brush`), the editor and the
 example game in `examples/arena` follow in later milestones.
 
 ## Building
 
-You need Rust 1.100 or newer (from [rustup](https://rustup.rs)) on Linux.
+You need Rust 1.100 or newer (from [rustup](https://rustup.rs)) on Linux, and the ALSA
+headers for sound output (`sudo apt install libasound2-dev` on Linux Mint and Ubuntu).
 
 ```sh
 cargo build --workspace

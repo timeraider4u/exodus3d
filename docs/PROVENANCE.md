@@ -112,6 +112,11 @@ ecb107476bcc693113ed10094e1f0c60d5ea5e8dea4cec9b46e117f50f44f7ca  FORMAT_SPEC.md
   repository, compared the converted `.map` files with the compiled levels
   of the same name to settle `FORMAT_NOTES.md` FN-006 and FN-007. The
   fuzzer started from the two sample levels copied to a scratch folder.
+- From `docs/spec/ENGINE_REQUIREMENTS.md`, for milestone 6 step 4 (sound):
+  section 5. Sample files: the 23 `.wav` samples were decoded by the
+  `audio` crate's `soundcheck` example and compared with Python's `wave`
+  module (`FORMAT_NOTES.md` FN-008). The fuzzer started from four sample
+  sounds copied to the ignored corpus folder.
 - `docs/BRIEF.md`.
 
 ## Web use
@@ -160,3 +165,9 @@ ecb107476bcc693113ed10094e1f0c60d5ea5e8dea4cec9b46e117f50f44f7ca  FORMAT_SPEC.md
   - TrenchBroom 2026.2 (GPL-3.0, Linux AppImage from its GitHub releases
     page, checksum verified) was downloaded to a scratch folder and run
     under Xvfb to look at converted levels.
+- Milestone 6 step 4, 2026-12-25: no web search. The `.wav` layout (RIFF
+  chunks, the `fmt ` fields, the extensible header) is the public Microsoft
+  and IBM RIFF WAVE format, written from general knowledge; it is not a
+  Genesis3D format. kira 0.12.6's own source (MIT or Apache-2.0, from
+  crates.io) was read for its interfaces: sound data, handles, backends and
+  the pan law.

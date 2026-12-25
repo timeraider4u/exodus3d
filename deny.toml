@@ -12,6 +12,10 @@ yanked = "deny"
 # permissive licences of the same kind; wgpu needs crates under them.
 allow = ["MIT", "Apache-2.0", "Unicode-3.0", "Zlib", "ISC"]
 confidence-threshold = 0.9
+# kira needs triple_buffer, which is MPL-2.0: file-level copyleft, fine to
+# use unmodified in an MIT project. Allowed for that crate only, by the
+# owner's decision on 2026-12-25.
+exceptions = [{ crate = "triple_buffer", allow = ["MPL-2.0"] }]
 
 [licenses.private]
 # The workspace's own crates are MIT and not published.

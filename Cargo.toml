@@ -30,6 +30,8 @@ bytemuck = { version = "1.25.2", features = ["derive"] }
 wasm-bindgen-futures = "0.4.80"
 web-sys = "0.3.107"
 rapier3d = { version = "0.36.1", default-features = false, features = ["dim3", "f32", "std"] }
+# Only the sound-device backend: `.wav` files are decoded by the audio crate itself.
+kira = { version = "0.12.6", default-features = false, features = ["cpal"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

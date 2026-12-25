@@ -116,7 +116,9 @@ scripts/ci.sh
 - `unsafe` code is not allowed.
 - Old game files are untrusted input. Parsers check every length and offset and never panic.
 - Original game files are never committed. Tests use small files the project generates itself.
-- A file should have at most 400 lines in all, comments, blank lines and tests included, so that GitHub shows it whole in a pull request. This is a convention, not a hard limit: `scripts/check-file-size.sh` (part of `scripts/ci.sh`) lists the files over it but does not fail. Cargo.lock files and the hand-off documents in `docs/spec/` are not checked.
+- A file has at most 400 lines in all, comments, blank lines and tests included, so that GitHub shows it whole in a pull request. `scripts/check-file-size.sh` (part of `scripts/ci.sh`) fails on longer files. Cargo.lock files and the hand-off documents in `docs/spec/` are not checked. A file that must stay longer goes into `scripts/file-size-allowlist.txt` with its reason.
+- A function has at most 80 lines and 7 arguments (clippy's `too_many_lines` and `too_many_arguments`, set in `clippy.toml`). Group related arguments into a struct.
+- Claude Code sessions in this repository run `scripts/claude-post-edit.sh` after each file edit (`.claude/settings.json`): it formats Rust files and reports files over 400 lines straight away.
 
 ## Clean-room rewrite
 

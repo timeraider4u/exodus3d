@@ -30,6 +30,7 @@ textures to PNG, of compiled levels and actors to glTF, and of editable levels t
 | `crates/physics` | Collision on rapier3d: box sweeps and ray tests against a level, doors and lifts at their current place, actor boxes, and a walking character that slides along walls, climbs steps and rides lifts | Usable; `cargo run --release -p physics --example walkcheck -- <folder> <level.glb>` walks a character through a level and reports |
 | `crates/audio` | Sound on kira: `.wav` files decoded into memory, played once or looping with volume, pan and rate, many at once under a master volume and mute, and a helper that sets volume, pan and rate from where a sound is | Usable; `cargo run --release -p audio --example soundcheck -- <folder> [file.wav]` decodes every sound in a folder and plays one |
 | `crates/runtime` | Window, game loop and input on winit: a fixed update step, keyboard and mouse, mouse look with a captured pointer, loading while the game runs, and frame statistics; the same code runs in browsers | Usable; `cargo run --release -p runtime --example flythrough -- <folder> <level.glb>` flies through a level in a window |
+| `examples/walk` | Walks through a converted level with collision; doors and lifts open as the player comes near; an actor plays its motions; an optional sound plays where a door starts to move | `cargo run --release -p walk -- <folder> <level.glb> [actor.glb] [sound.wav]` |
 
 The other engine crate (`brush`), the editor and the
 example game in `examples/arena` follow in later milestones.

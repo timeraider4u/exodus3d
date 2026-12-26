@@ -15,6 +15,11 @@ exodus3d is an independent project. It is not affiliated with Genesis3D, with th
 [Genesis3D 3.x](https://genesis3d.com/licensing.html) engine, or with their authors. It contains no
 Genesis3D code: see [Clean-room rewrite](#clean-room-rewrite).
 
+![The example game in examples/arena: a brick hall with pillars, a metal dais, a glowing crystal and a striped sliding door](docs/images/arena.png)
+
+*The example game (`examples/arena`), stage 1. Every texture, model and sound in it is made by its
+own code.*
+
 ## Status
 
 Early work. Milestones 1 to 5 of 8 are in place: the workspace, and the conversion of old
@@ -31,6 +36,7 @@ textures to PNG, of compiled levels and actors to glTF, and of editable levels t
 | `crates/audio` | Sound on kira: `.wav` files decoded into memory, played once or looping with volume, pan and rate, many at once under a master volume and mute, and a helper that sets volume, pan and rate from where a sound is | Usable; `cargo run --release -p audio --example soundcheck -- <folder> [file.wav]` decodes every sound in a folder and plays one |
 | `crates/runtime` | Window, game loop and input on winit: a fixed update step, keyboard and mouse, mouse look with a captured pointer, loading while the game runs, and frame statistics; the same code runs in browsers | Usable; `cargo run --release -p runtime --example flythrough -- <folder> <level.glb>` flies through a level in a window |
 | `examples/walk` | Walks through a converted level with collision; doors and lifts open as the player comes near; an actor plays its motions; an optional sound plays where a door starts to move | `cargo run --release -p walk -- <folder> <level.glb> [actor.glb] [sound.wav]` |
+| `examples/arena` | The example game, stage 1: a test level with a sliding door, a lift that rides both ways and can be called, eight crystals to collect, sounds and a timer. It loads its files from `examples/arena/assets`, which its `make-assets` program makes by code; they are listed in `examples/arena/ASSETS.md` | `cargo run --release -p arena`; after changing the assets' code, `cargo run -p arena --bin make-assets` |
 
 The other engine crate (`brush`), the editor and the
 example game in `examples/arena` follow in later milestones.

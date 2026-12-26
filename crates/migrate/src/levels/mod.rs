@@ -31,7 +31,7 @@ use legacy_formats::bsp::Level;
 use legacy_formats::{DecodeNotes, FileKind};
 use serde_json::json as value;
 
-use crate::glb::{Glb, empty_node, raw};
+use crate::glb::{Glb, empty_node, new_glb, raw};
 use crate::input::{Inputs, RunError, check_scale, convert_each, read_limited};
 use crate::math::Vec3;
 use crate::report::{Format, Report};
@@ -107,7 +107,7 @@ impl<'a> LevelWriter<'a> {
             level,
             scale,
             notes,
-            glb: Glb::new(),
+            glb: new_glb(),
             textures: HashMap::new(),
             materials: HashMap::new(),
         }

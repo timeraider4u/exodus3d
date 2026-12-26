@@ -11,7 +11,7 @@ use serde_json::json as value;
 
 use super::ActorWriter;
 use super::skeleton::Skeleton;
-use crate::glb::{pbr_material, raw};
+use crate::glb::{pbr_material, raw, texture};
 use crate::math::{Vec3, bounds, dot};
 
 /// The vertices of one primitive, one per distinct vertex and normal pair.
@@ -188,7 +188,7 @@ impl ActorWriter<'_> {
                                 .warnings
                                 .push(format!("bitmap of material {:?}: {w}", record.name));
                         }
-                        Some(self.glb.texture(&image, Some(record.name.clone()))?)
+                        Some(texture(&mut self.glb, &image, Some(record.name.clone()))?)
                     }
                     Err(e) => {
                         self.notes.warnings.push(format!(

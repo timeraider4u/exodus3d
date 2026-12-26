@@ -138,6 +138,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "arena"
+version = "0.1.0"
+dependencies = [
+ "assets",
+ "audio",
+ "physics",
+ "pollster",
+ "runtime",
+ "serde_json",
+]
+
+[[package]]
 name = "arrayvec"
 version = "0.7.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1184,6 +1196,7 @@ dependencies = [
  "gltf-json",
  "legacy-formats",
  "png",
+ "scene",
  "serde_json",
 ]
 

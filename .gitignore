@@ -23,6 +23,8 @@ engine-handoff/
 *.[pP][aA][lL]
 *.[wW][aA][dD]
 *.[pP][rR][cC]
+# Except the arena game's own sounds, made by its code (examples/arena/ASSETS.md).
+!examples/arena/assets/*.wav
 
 # Editor and OS clutter
 .vscode/

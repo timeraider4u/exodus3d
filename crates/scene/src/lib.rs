@@ -17,6 +17,9 @@
 //!   the entities grouped by class with typed fields (requirements 2.1–2.4,
 //!   4.2, 4.3).
 //!
+//! [`Scene::to_glb`] writes a scene back as `.glb` bytes, for tools that
+//! make levels and models; [`glb`] holds the builder it uses.
+//!
 //! Only embedded data is read: buffers from the binary chunk and PNG images
 //! from buffer views, which is what the converters write. Coordinates are
 //! glTF's: right-handed, Y up, metres.
@@ -24,6 +27,7 @@
 mod animation;
 mod entity;
 mod error;
+pub mod glb;
 mod image;
 mod level;
 mod load;
@@ -32,6 +36,7 @@ mod mesh;
 mod pose;
 mod scene;
 mod transform;
+mod write;
 
 pub use animation::{Animation, Channel, Interpolation, Keys, Lerp, Track};
 pub use entity::{Entities, Entity, EntityId, FieldDef, FieldType, Value};

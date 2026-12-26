@@ -53,6 +53,8 @@ struct ActorSlot {
     position: Vec3,
     min: Vec3,
     max: Vec3,
+    /// Whether moves stop at the box; see [`World::set_actor_solid`].
+    solid: bool,
 }
 
 /// The collision shapes of a level, and the actors in it.
@@ -218,7 +220,7 @@ impl World {
         crate::convert::from_rapier(now.transform_point(local))
     }
 
-    /// The actors whose boxes the model would overlap at `matrix`
+    /// The solid actors whose boxes the model would overlap at `matrix`
     /// (requirement 4.4). The game decides whether to block, push or
     /// ignore them.
     #[must_use]
@@ -232,7 +234,7 @@ impl World {
             return Vec::new();
         };
         let only_actors = |_: ColliderHandle, c: &rapier3d::prelude::Collider| {
-            matches!(Hit::decode(c.user_data), Some(Hit::Actor(_)))
+            Hit::decode(c.user_data).is_some_and(|h| matches!(h, Hit::Actor(_)) && self.blocks(h))
         };
         let filter = QueryFilter::default().predicate(&only_actors);
         let mut out: Vec<ActorId> = self
@@ -248,7 +250,8 @@ impl World {
     }
 
     /// Adds an actor's box: `min` and `max` are the box's corners as
-    /// offsets from `position`. Other queries hit it until it is removed.
+    /// offsets from `position`. The box is solid: other queries hit it
+    /// until it is removed or made not solid.
     pub fn add_actor(&mut self, position: Vec3, min: Vec3, max: Vec3) -> ActorId {
         let id = ActorId(self.next_actor);
         self.next_actor = self.next_actor.wrapping_add(1);
@@ -265,6 +268,7 @@ impl World {
                 position,
                 min: lo,
                 max: hi,
+                solid: true,
             },
         );
         self.refresh();
@@ -289,6 +293,29 @@ impl World {
     #[must_use]
     pub fn actor(&self, id: ActorId) -> Option<(Vec3, Vec3, Vec3)> {
         self.actors.get(&id).map(|s| (s.position, s.min, s.max))
+    }
+
+    /// Makes an actor's box solid or not. Box sweeps, rays, the
+    /// [`Walker`](crate::Walker) and [`model_blockers`](Self::model_blockers)
+    /// pass through a box that is not solid, such as a pickup or a trigger;
+    /// [`overlaps`](Self::overlaps) still reports it (the contents query,
+    /// requirement 3.3). Returns `false` for an unknown actor.
+    pub fn set_actor_solid(&mut self, id: ActorId, solid: bool) -> bool {
+        self.actors.get_mut(&id).map(|s| s.solid = solid).is_some()
+    }
+
+    /// Whether an actor's box is solid; `None` for an unknown actor.
+    #[must_use]
+    pub fn actor_solid(&self, id: ActorId) -> Option<bool> {
+        self.actors.get(&id).map(|s| s.solid)
+    }
+
+    /// Whether moves stop at `hit`: everything but actors that are not solid.
+    pub(crate) fn blocks(&self, hit: Hit) -> bool {
+        match hit {
+            Hit::Actor(a) => self.actors.get(&a).is_some_and(|s| s.solid),
+            Hit::World | Hit::Model(_) => true,
+        }
     }
 
     /// Removes an actor's box. Returns `false` for an unknown actor.

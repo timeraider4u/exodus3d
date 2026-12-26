@@ -8,7 +8,7 @@ use legacy_formats::bsp::{surface, texture_flags};
 use serde_json::json as value;
 
 use super::LevelWriter;
-use crate::glb::{pbr_material, raw};
+use crate::glb::{self, pbr_material, raw};
 use crate::math::{Vec3, bounds, dot, newell_normal, sub};
 
 /// The opacity of a fully opaque surface; opacity is 0–255 (spec 4.7).
@@ -216,7 +216,7 @@ impl LevelWriter<'_> {
             .textures
             .get(texture as usize)
             .map(|t| t.name.clone());
-        let t = self.glb.texture(&rgba, name)?;
+        let t = glb::texture(&mut self.glb, &rgba, name)?;
         self.textures.insert((texture, transparent), t);
         Ok(t)
     }

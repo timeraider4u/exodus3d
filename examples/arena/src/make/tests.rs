@@ -9,7 +9,8 @@ use crate::names::ASSET_FOLDER;
 fn the_committed_assets_are_up_to_date() {
     let folder = Path::new(ASSET_FOLDER);
     for (name, bytes) in all().unwrap() {
-        let committed = std::fs::read(folder.join(name)).unwrap_or_default();
+        let committed = std::fs::read(folder.join(name))
+            .unwrap_or_else(|e| panic!("assets/{name} is missing ({e}): is it committed?"));
         assert!(
             committed == bytes,
             "assets/{name} is out of date: run `cargo run -p arena --bin make-assets`"

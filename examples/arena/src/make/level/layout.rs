@@ -31,9 +31,10 @@ const ROOM_HEIGHT: f32 = 6.0;
 /// Half the doorway's width, and its height.
 const DOORWAY: f32 = 1.0;
 const DOORWAY_HEIGHT: f32 = 3.0;
-/// The ledge: its front edge's z and its top.
+/// The z of the ledge's front edge.
 const LEDGE_FRONT: f32 = -16.0;
-pub(crate) const LEDGE_TOP: f32 = 2.5;
+/// The height of the ledge's top.
+pub const LEDGE_TOP: f32 = 2.5;
 /// The dais in the middle of the hall: half its width, and its height.
 const DAIS: f32 = 2.0;
 const DAIS_HEIGHT: f32 = 0.3;
@@ -43,11 +44,11 @@ const PILLAR: f32 = 0.5;
 const PILLAR_OFFSET: f32 = 4.5;
 
 /// Where the player starts, on the floor near the hall's south wall.
-pub(crate) const START: Vec3 = Vec3::new(0.0, 0.0, 6.0);
+pub const START: Vec3 = Vec3::new(0.0, 0.0, 6.0);
 
 /// The door: where its node stands (the doorway's bottom middle), its slab
 /// around that point, how far it slides up and in how many seconds.
-pub(crate) const DOOR_AT: Vec3 = Vec3::new(0.0, 0.0, -HALL - THICK * 0.5);
+pub const DOOR_AT: Vec3 = Vec3::new(0.0, 0.0, -HALL - THICK * 0.5);
 pub(crate) const DOOR_SLAB: Block = Block::new(
     Vec3::new(-DOORWAY, 0.0, -DOOR_HALF_THICK),
     Vec3::new(DOORWAY, DOORWAY_HEIGHT, DOOR_HALF_THICK),
@@ -63,7 +64,7 @@ pub(crate) const DOOR_SECONDS: f32 = 1.0;
 /// The lift: its node stands on the floor in front of the ledge; its
 /// platform is 2 m square and 0.2 m high (a step the player can climb),
 /// and it rises to the ledge's top.
-pub(crate) const LIFT_AT: Vec3 = Vec3::new(0.0, 0.0, LEDGE_FRONT + LIFT_HALF);
+pub const LIFT_AT: Vec3 = Vec3::new(0.0, 0.0, LEDGE_FRONT + LIFT_HALF);
 const LIFT_HALF: f32 = 1.0;
 const LIFT_STEP: f32 = 0.2;
 pub(crate) const LIFT_PLATFORM: Block = Block::new(
@@ -104,7 +105,7 @@ pub(crate) const LIGHTS: [LightSpot; 7] = [
 ];
 
 /// Crystals: where each floats (its centre), and its score.
-pub(crate) const CRYSTALS: [(Vec3, i64); 8] = [
+pub const CRYSTALS: [(Vec3, i64); 8] = [
     (Vec3::new(-6.0, 1.0, 6.0), 1),
     (Vec3::new(6.0, 1.0, 6.0), 1),
     (Vec3::new(0.0, DAIS_HEIGHT + 1.0, 0.0), 1),

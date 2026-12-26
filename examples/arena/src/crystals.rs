@@ -6,22 +6,18 @@
 use physics::{ActorId, Filter, Hit, Walker, World};
 use runtime::glam::{Mat4, Quat, Vec3};
 use runtime::render::PointLight;
-use runtime::scene::{Level, Material, Mesh, Node, Primitive, Scene, Transform};
+use runtime::scene::{Level, Scene};
 
-use crate::level::{CRYSTAL_CLASS, VALUE_KEY};
+use arena::names::{CRYSTAL_CLASS, VALUE_KEY};
 
 /// Half the side of a crystal's pickup box, in metres.
 const HALF: f32 = 0.35;
-/// Half a crystal's drawn height, and half its width.
-const DRAWN: (f32, f32) = (0.3, 0.18);
 /// Radians a crystal turns per second.
 const SPIN: f32 = 1.5;
 /// How far a crystal bobs up and down, in metres, and how fast, in
 /// radians of the bob per second.
 const BOB: (f32, f32) = (0.08, 2.0);
-/// A crystal's colour, and the light it gives: intensity in candela and
-/// range in metres.
-const COLOR: Vec3 = Vec3::new(0.25, 0.95, 0.85);
+/// The light a crystal gives: intensity in candela and range in metres.
 const GLOW: (f32, f32) = (120.0, 3.0);
 
 /// One crystal still to be found.
@@ -40,12 +36,14 @@ pub(crate) struct Crystals {
     pub(crate) total: usize,
     /// The sum of the values found.
     pub(crate) score: i64,
+    /// The colour of their light: the glow of the crystal model.
+    color: Vec3,
 }
 
 impl Crystals {
     /// Places a crystal at every "Crystal" entity, with a pickup box in
-    /// `world`.
-    pub(crate) fn place(level: &Level, world: &mut World) -> Self {
+    /// `world`. Their light takes its colour from the glow of `model`.
+    pub(crate) fn place(level: &Level, model: &Scene, world: &mut World) -> Self {
         let e = &level.entities;
         let half = Vec3::splat(HALF);
         let left: Vec<Crystal> = e
@@ -67,6 +65,7 @@ impl Crystals {
             total: left.len(),
             left,
             score: 0,
+            color: model.materials.first().map_or(Vec3::ONE, |m| m.emissive),
         }
     }
 
@@ -114,7 +113,7 @@ impl Crystals {
     pub(crate) fn lights(&self) -> impl Iterator<Item = PointLight> + '_ {
         self.left.iter().map(|c| PointLight {
             position: c.at,
-            color: COLOR,
+            color: self.color,
             intensity: GLOW.0,
             range: GLOW.1,
             lights_world: true,
@@ -122,70 +121,20 @@ impl Crystals {
     }
 }
 
-/// The crystal model: an eight-sided double pyramid that glows.
-pub(crate) fn crystal_scene() -> Scene {
-    let (h, w) = DRAWN;
-    let tips = [Vec3::Y * h, Vec3::NEG_Y * h];
-    let ring = [Vec3::X, Vec3::NEG_Z, Vec3::NEG_X, Vec3::Z].map(|d| d * w);
-    let mut primitive = Primitive {
-        material: Some(0),
-        min: Vec3::new(-w, -h, -w),
-        max: Vec3::new(w, h, w),
-        ..Primitive::default()
-    };
-    for (i, &a) in ring.iter().enumerate() {
-        let b = ring[(i + 1) % ring.len()];
-        // Counter-clockwise from outside: up for the top, down for the bottom.
-        for corners in [[tips[0], a, b], [tips[1], b, a]] {
-            let normal = (corners[1] - corners[0]).cross(corners[2] - corners[0]);
-            let base = primitive.positions.len() as u32;
-            for p in corners {
-                primitive.positions.push(p.to_array());
-                primitive.normals.push(normal.normalize().to_array());
-                primitive.uvs.push([0.0; 2]);
-            }
-            primitive.indices.extend([base, base + 1, base + 2]);
-        }
-    }
-    Scene {
-        nodes: vec![Node {
-            name: Some("crystal".to_owned()),
-            transform: Transform::default(),
-            parent: None,
-            children: Vec::new(),
-            mesh: Some(0),
-            skin: None,
-            light: None,
-            extras: None,
-        }],
-        roots: vec![0],
-        meshes: vec![Mesh {
-            name: Some("crystal".to_owned()),
-            primitives: vec![primitive],
-        }],
-        materials: vec![Material {
-            name: Some("crystal".to_owned()),
-            base_color: COLOR.extend(1.0),
-            emissive: COLOR,
-            ..Material::default()
-        }],
-        ..Scene::default()
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use arena::make::level::layout::CRYSTALS;
     use physics::WalkerSettings;
-    use runtime::glam::Vec4;
 
     use super::*;
-    use crate::level::{CRYSTALS, test_level};
+    use crate::load::committed;
 
     #[test]
     fn walking_into_a_crystal_picks_it_up_once() {
-        let level = test_level();
-        let mut world = World::from_level(&level).unwrap();
-        let mut crystals = Crystals::place(&level, &mut world);
+        let assets = committed();
+        let level = &assets.level;
+        let mut world = World::from_level(level).unwrap();
+        let mut crystals = Crystals::place(level, &assets.crystal, &mut world);
         assert_eq!(crystals.total, CRYSTALS.len());
         let (at, value) = CRYSTALS[0];
         let feet = Vec3::new(at.x, 0.0, at.z);
@@ -204,18 +153,7 @@ mod tests {
         );
         assert_eq!(crystals.matrices(0.0).len(), crystals.left());
         assert_eq!(crystals.lights().count(), crystals.left());
-    }
-
-    #[test]
-    fn the_crystal_model_is_closed_and_faces_outwards() {
-        let scene = crystal_scene();
-        let p = &scene.meshes[0].primitives[0];
-        assert_eq!(p.indices.len(), 8 * 3);
-        for t in p.indices.chunks(3) {
-            let a = Vec3::from(p.positions[t[0] as usize]);
-            let n = Vec3::from(p.normals[t[0] as usize]);
-            assert!(a.dot(n) > 0.0);
-        }
-        assert_eq!(Vec4::from((COLOR, 1.0)), scene.materials[0].base_color);
+        let glow = assets.crystal.materials[0].emissive;
+        assert!(crystals.lights().all(|l| l.color == glow) && glow != Vec3::ZERO);
     }
 }

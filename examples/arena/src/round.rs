@@ -3,10 +3,11 @@
 
 use physics::{ActorId, Filter, Hit, Walker, WalkerSettings, World};
 use runtime::glam::{Mat4, Vec3};
-use runtime::scene::{Level, ModelId, Pose, transformed_box};
+use runtime::scene::{Level, ModelId, Pose, Scene, transformed_box};
+
+use arena::names::{DOOR_NAME, LIFT_NAME};
 
 use crate::crystals::Crystals;
-use crate::level::{DOOR_NAME, LIFT_NAME};
 use crate::movers::{End, Kind, Mover, Presence};
 
 /// How close, in metres from its box, the player must come to open a door.
@@ -73,14 +74,15 @@ fn rest_box(level: &Level, node: usize, matrix: &Mat4) -> Option<(Vec3, Vec3)> {
 
 impl Round {
     /// A new round of `level`: the player at the start, every door shut,
-    /// the lift down and every crystal in place.
-    pub(crate) fn new(level: &Level) -> Result<Self, String> {
+    /// the lift down and every crystal in place. `crystal` is the crystal
+    /// model.
+    pub(crate) fn new(level: &Level, crystal: &Scene) -> Result<Self, String> {
         let mut world = World::from_level(level).map_err(|e| e.to_string())?;
         let start = level
             .player_start()
             .ok_or("the level has no player start")?;
         let walker = Walker::in_world(&mut world, WalkerSettings::default(), start);
-        let crystals = Crystals::place(level, &mut world);
+        let crystals = Crystals::place(level, crystal, &mut world);
         let rest = level.scene.world_matrices();
         let sliders = level
             .moving_models()

@@ -1,35 +1,28 @@
-//! The test level, made by code: geometry, textures, lights, a door, a
-//! lift, the player start and the crystals. It is built as the same
-//! [`Scene`] data a converted level loads into, with its entities in node
-//! `extras` as the level converter writes them, so that the game reads it
-//! through the engine's [`Level`] like any other level.
+//! The test level: geometry, textures, lights, a door, a lift, the player
+//! start and the crystals. It is built as the same [`Scene`] data a
+//! converted level loads into, with its entities in node `extras` as the
+//! level converter writes them, so that the game reads the written file
+//! through the engine's [`Level`](runtime::scene::Level) like any other
+//! level.
 
-mod layout;
+pub mod layout;
 mod mesh;
 mod textures;
 
 use runtime::glam::Vec3;
 use runtime::scene::{
-    Animation, Channel, Interpolation, Keys, Level, Light, LightKind, Material, Mesh, Node, Scene,
+    Animation, Channel, Interpolation, Keys, Light, LightKind, Material, Mesh, Node, Scene,
     TextureRef, Track, Transform,
 };
 use serde_json::{Value, json};
 
-#[cfg(test)]
-pub(crate) use layout::LEDGE_TOP;
-pub(crate) use layout::{
-    CRYSTALS, DOOR_AT, DOOR_RISE, DOOR_SECONDS, LIFT_AT, LIFT_RISE, LIFT_SECONDS, START,
+use layout::{
+    CRYSTALS, DOOR_AT, DOOR_RISE, DOOR_SECONDS, DOOR_SLAB, LIFT_AT, LIFT_PLATFORM, LIFT_RISE,
+    LIFT_SECONDS, LIGHTS, START,
 };
-use layout::{DOOR_SLAB, LIFT_PLATFORM, LIGHTS};
 use mesh::{Block, primitives};
 
-/// The name of the door model; the game finds doors by it.
-pub(crate) const DOOR_NAME: &str = "door";
-/// The name of the lift model.
-pub(crate) const LIFT_NAME: &str = "lift";
-/// The entity class of crystals, and the key of their score.
-pub(crate) const CRYSTAL_CLASS: &str = "Crystal";
-pub(crate) const VALUE_KEY: &str = "value";
+use crate::names::{CRYSTAL_CLASS, DOOR_NAME, LIFT_NAME, START_CLASS, VALUE_KEY};
 /// Candela per square metre of a light's range: how bright the lights are.
 const CANDELA_PER_SQUARE_METRE: f32 = 150.0;
 
@@ -112,7 +105,8 @@ impl Builder {
 }
 
 /// The test level.
-pub(crate) fn test_level() -> Level {
+#[must_use]
+pub fn test_level() -> Scene {
     let mut b = Builder::default();
     let images = [
         textures::floor(),
@@ -141,11 +135,11 @@ pub(crate) fn test_level() -> Level {
     for spot in &LIGHTS {
         b.light(spot.at, spot.color, spot.range);
     }
-    b.entity("PlayerStart", START, &[]);
+    b.entity(START_CLASS, START, &[]);
     for (at, value) in CRYSTALS {
         b.entity(CRYSTAL_CLASS, at, &[(VALUE_KEY, value.to_string())]);
     }
-    Level::new(b.scene)
+    b.scene
 }
 
 #[cfg(test)]

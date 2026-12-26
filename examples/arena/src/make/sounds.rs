@@ -1,10 +1,7 @@
-//! The game's sounds, synthesised by code (see `ASSETS.md`). Each is
-//! written as a `.wav` file in memory and read back by the engine's own
-//! decoder, as a sound from disk would be.
+//! The game's sounds, synthesised by code (see `ASSETS.md`), each as the
+//! bytes of a mono 16-bit `.wav` file.
 
 use std::f32::consts::TAU;
-
-use audio::Sound;
 
 /// Samples per second of every sound.
 const SAMPLE_RATE: u32 = 22_050;
@@ -50,29 +47,28 @@ const SEMITONES_PER_OCTAVE: f32 = 12.0;
 /// Peak loudness of every sound, below full scale to leave headroom.
 const PEAK: f32 = 0.7;
 
-/// Every sound of the game.
-pub(crate) struct Sounds {
-    /// A door starts to move.
-    pub(crate) door: Sound,
-    /// The lift starts to move.
-    pub(crate) lift: Sound,
-    /// A crystal is picked up.
-    pub(crate) crystal: Sound,
-    /// The last crystal is picked up.
-    pub(crate) fanfare: Sound,
+/// A door starts to move: a low buzzing hum.
+#[must_use]
+pub fn door() -> Vec<u8> {
+    wav(&hum(DOOR_HZ, DOOR_HZ, DOOR_SECONDS))
 }
 
-impl Sounds {
-    /// Synthesises every sound.
-    pub(crate) fn new() -> Result<Self, String> {
-        let load = |samples: Vec<f32>| Sound::from_wav(&wav(&samples)).map_err(|e| e.to_string());
-        Ok(Self {
-            door: load(hum(DOOR_HZ, DOOR_HZ, DOOR_SECONDS))?,
-            lift: load(hum(LIFT_HZ.0, LIFT_HZ.1, LIFT_SECONDS))?,
-            crystal: load(chime())?,
-            fanfare: load(fanfare())?,
-        })
-    }
+/// The lift starts to move: a deeper, rising hum.
+#[must_use]
+pub fn lift() -> Vec<u8> {
+    wav(&hum(LIFT_HZ.0, LIFT_HZ.1, LIFT_SECONDS))
+}
+
+/// A crystal is picked up: two bell tones.
+#[must_use]
+pub fn crystal() -> Vec<u8> {
+    wav(&chime())
+}
+
+/// The last crystal is picked up: a rising arpeggio.
+#[must_use]
+pub fn fanfare() -> Vec<u8> {
+    wav(&arpeggio())
 }
 
 fn seconds_to_samples(seconds: f32) -> usize {
@@ -134,7 +130,7 @@ fn chime() -> Vec<f32> {
 }
 
 /// A rising arpeggio, each note fading before the next.
-fn fanfare() -> Vec<f32> {
+fn arpeggio() -> Vec<f32> {
     let note = seconds_to_samples(FANFARE_NOTE);
     let mut out = Vec::with_capacity(note * FANFARE_STEPS.len());
     for step in FANFARE_STEPS {
@@ -174,23 +170,26 @@ fn wav(samples: &[f32]) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
+    use audio::Sound;
+
     use super::*;
 
     #[test]
     fn every_sound_decodes_with_its_length() {
-        let sounds = Sounds::new().unwrap();
-        assert_eq!(sounds.door.sample_rate(), SAMPLE_RATE);
-        assert_eq!(sounds.door.channels(), CHANNELS);
-        assert_eq!(sounds.door.frames(), seconds_to_samples(DOOR_SECONDS));
-        assert_eq!(sounds.lift.frames(), seconds_to_samples(LIFT_SECONDS));
-        assert_eq!(sounds.crystal.frames(), seconds_to_samples(CHIME_SECONDS));
+        let read = |bytes: Vec<u8>| Sound::from_wav(&bytes).unwrap();
+        let door = read(door());
+        assert_eq!(door.sample_rate(), SAMPLE_RATE);
+        assert_eq!(door.channels(), CHANNELS);
+        assert_eq!(door.frames(), seconds_to_samples(DOOR_SECONDS));
+        assert_eq!(read(lift()).frames(), seconds_to_samples(LIFT_SECONDS));
+        assert_eq!(read(crystal()).frames(), seconds_to_samples(CHIME_SECONDS));
         let notes = seconds_to_samples(FANFARE_NOTE) * FANFARE_STEPS.len();
-        assert_eq!(sounds.fanfare.frames(), notes);
+        assert_eq!(read(fanfare()).frames(), notes);
     }
 
     #[test]
     fn sounds_stay_below_full_scale_and_are_not_silent() {
-        for samples in [hum(DOOR_HZ, DOOR_HZ, DOOR_SECONDS), chime(), fanfare()] {
+        for samples in [hum(DOOR_HZ, DOOR_HZ, DOOR_SECONDS), chime(), arpeggio()] {
             let peak = samples.iter().fold(0.0f32, |m, s| m.max(s.abs()));
             assert!(peak > 0.1 && peak <= 1.0, "{peak}");
         }

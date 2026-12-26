@@ -45,6 +45,20 @@ impl Image {
             rgba,
         })
     }
+
+    /// Encodes the image as an 8-bit RGBA PNG file.
+    pub fn to_png(&self) -> Result<Vec<u8>, String> {
+        let mut out = Vec::new();
+        let mut encoder = png::Encoder::new(&mut out, self.width, self.height);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder.write_header().map_err(|e| e.to_string())?;
+        writer
+            .write_image_data(&self.rgba)
+            .map_err(|e| e.to_string())?;
+        writer.finish().map_err(|e| e.to_string())?;
+        Ok(out)
+    }
 }
 
 fn to_rgba(color: png::ColorType, pixels: &[u8]) -> Result<Vec<u8>, String> {
@@ -96,6 +110,23 @@ mod tests {
 
         let rgba = encode(1, 1, png::ColorType::Rgba, &[1, 2, 3, 4]);
         assert_eq!(Image::from_png(None, &rgba).unwrap().rgba, [1, 2, 3, 4]);
+    }
+
+    #[test]
+    fn png_round_trip() {
+        let image = Image {
+            name: Some("two".into()),
+            width: 2,
+            height: 1,
+            rgba: vec![1, 2, 3, 4, 250, 251, 252, 253],
+        };
+        let back = Image::from_png(image.name.clone(), &image.to_png().unwrap()).unwrap();
+        assert_eq!(back, image);
+        let wrong = Image {
+            rgba: vec![0; 3],
+            ..image
+        };
+        assert!(wrong.to_png().is_err());
     }
 
     #[test]

@@ -1,5 +1,7 @@
+use arena::make::level::layout::{CRYSTALS, LEDGE_TOP, LIFT_AT};
+
 use super::*;
-use crate::level::{LEDGE_TOP, LIFT_AT, test_level};
+use crate::load::{Assets, committed};
 
 const DT: f32 = 1.0 / 60.0;
 const SPEED: f32 = 4.0;
@@ -27,8 +29,8 @@ fn kind_of(round: &Round, index: usize) -> Kind {
 
 #[test]
 fn the_door_opens_and_the_lift_carries_the_player_to_the_ledge() {
-    let level = test_level();
-    let mut round = Round::new(&level).unwrap();
+    let Assets { level, crystal, .. } = committed();
+    let mut round = Round::new(&level, &crystal).unwrap();
     assert_eq!(round.mover_count(), 2);
     // Over the dais (picking up its crystal) and through the door.
     let started = walk_to(&mut round, &level, Vec3::new(0.0, 0.0, -12.0), 8.0, 0.0);
@@ -54,8 +56,8 @@ fn the_door_opens_and_the_lift_carries_the_player_to_the_ledge() {
 
 #[test]
 fn the_lift_comes_up_when_called_from_the_ledge() {
-    let level = test_level();
-    let mut round = Round::new(&level).unwrap();
+    let Assets { level, crystal, .. } = committed();
+    let mut round = Round::new(&level, &crystal).unwrap();
     let ledge = Vec3::new(0.0, LEDGE_TOP, -17.0);
     round.walker.position = ledge;
     let started = walk_to(&mut round, &level, ledge, 0.0, 3.0);
@@ -67,10 +69,10 @@ fn the_lift_comes_up_when_called_from_the_ledge() {
 
 #[test]
 fn the_round_ends_when_every_crystal_is_found() {
-    let level = test_level();
-    let mut round = Round::new(&level).unwrap();
+    let Assets { level, crystal, .. } = committed();
+    let mut round = Round::new(&level, &crystal).unwrap();
     let mut finished = 0;
-    for (at, _) in crate::level::CRYSTALS {
+    for (at, _) in CRYSTALS {
         round.walker.position = at - Vec3::Y * 0.5;
         round.walker.velocity = Vec3::ZERO;
         let events = round.step(&level, Vec3::ZERO, DT);

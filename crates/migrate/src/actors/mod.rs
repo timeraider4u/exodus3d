@@ -29,7 +29,7 @@ use legacy_formats::DecodeNotes;
 use legacy_formats::actor::{Actor, Body};
 use legacy_formats::motion::Motion;
 
-use crate::glb::{Glb, empty_node};
+use crate::glb::{Glb, empty_node, new_glb};
 use crate::input::{Inputs, RunError, check_scale, convert_each, read_limited};
 use crate::report::{Format, Report};
 
@@ -79,7 +79,7 @@ fn write_actor(actor: &Actor, scale: f32, notes: &mut DecodeNotes) -> Result<Vec
         motions: &actor.motions,
         scale,
         notes,
-        glb: Glb::new(),
+        glb: new_glb(),
     }
     .write()
 }

@@ -20,6 +20,8 @@ pub enum SceneError {
         /// What went wrong.
         reason: String,
     },
+    /// The scene could not be written as `.glb`.
+    Write(String),
 }
 
 impl fmt::Display for SceneError {
@@ -29,6 +31,7 @@ impl fmt::Display for SceneError {
             Self::Gltf(reason) => write!(f, "not a valid glTF file: {reason}"),
             Self::Unsupported(reason) => write!(f, "unsupported glTF content: {reason}"),
             Self::Image { index, reason } => write!(f, "image {index}: {reason}"),
+            Self::Write(reason) => write!(f, "cannot write the scene: {reason}"),
         }
     }
 }

@@ -1,31 +1,34 @@
 //! A small, original first-person arena game. Stage 1, after the engine's
-//! runtime milestone: walk through a test level made by code, open a
-//! door, ride a lift and collect the eight crystals.
+//! runtime milestone: walk through a test level, open a door, ride a lift
+//! and collect the eight crystals.
 //!
 //! ```text
-//! cargo run --release -p arena
+//! cargo run --release -p arena [-- assets folder]
 //! ```
 //!
 //! Click for mouse look; W, A, S, D walk, Shift runs, Space jumps, R
 //! starts a new round. Escape frees the pointer, a second Escape quits.
-//! Everything the game shows and plays is made by its own code; see
-//! `ASSETS.md`.
+//! The game loads its level, crystal model and sounds from the `assets`
+//! folder through the engine. Those files are made by the `make-assets`
+//! program of this crate (see `ASSETS.md`).
 
 mod crystals;
-mod level;
+mod load;
 mod movers;
 mod round;
-mod sounds;
 
+use std::rc::Rc;
+
+use assets::DiskSource;
 use audio::{Audio, Emitter, Listener, Mix, PlaySettings};
+use load::{Assets, Sounds};
 use round::Round;
 use runtime::glam::{EulerRot, Mat4, Quat, Vec3};
 use runtime::render::{
     BitmapFont, Camera, DrawItem, Frame, ModelHandle, Overlay, PointLight, WHITE,
 };
-use runtime::scene::Level;
-use runtime::{App, Config, Game, KeyCode, MouseButton};
-use sounds::Sounds;
+use runtime::scene::{Level, Scene};
+use runtime::{App, Config, Game, KeyCode, MouseButton, Task};
 
 const WALK_SPEED: f32 = 4.0;
 const RUN_SPEED: f32 = 6.5;
@@ -55,6 +58,8 @@ struct Models {
 
 struct Arena {
     level: Level,
+    /// The crystal model.
+    crystal: Scene,
     lights: Vec<PointLight>,
     round: Round,
     models: Option<Models>,
@@ -68,16 +73,21 @@ struct Arena {
 }
 
 impl Arena {
-    fn new() -> Result<Self, String> {
-        let level = level::test_level();
-        let round = Round::new(&level)?;
+    fn new(assets: Assets) -> Result<Self, String> {
+        let Assets {
+            level,
+            crystal,
+            sounds,
+        } = assets;
+        let round = Round::new(&level, &crystal)?;
         Ok(Self {
             lights: PointLight::all_in(&level.scene),
             playing: (0..round.mover_count()).map(|_| None).collect(),
             level,
+            crystal,
             round,
             models: None,
-            sounds: Sounds::new()?,
+            sounds,
             audio: None,
             yaw: 0.0,
             pitch: 0.0,
@@ -87,7 +97,7 @@ impl Arena {
 
     /// Starts a new round.
     fn restart(&mut self) {
-        match Round::new(&self.level) {
+        match Round::new(&self.level, &self.crystal) {
             Ok(round) => self.round = round,
             Err(e) => self.error = Some(e),
         }
@@ -201,7 +211,7 @@ impl Game for Arena {
             let r = app.renderer();
             match (
                 r.upload_model(&self.level.scene),
-                r.upload_model(&crystals::crystal_scene()),
+                r.upload_model(&self.crystal),
             ) {
                 (Ok(level), Ok(crystal)) => self.models = Some(Models { level, crystal }),
                 (Err(e), _) | (_, Err(e)) => self.error = Some(e.to_string()),
@@ -291,8 +301,68 @@ impl Arena {
     }
 }
 
+/// The game while its files load, then while it plays.
+struct Loader {
+    source: Rc<DiskSource>,
+    loading: Option<Task<Result<Assets, String>>>,
+    arena: Option<Arena>,
+    error: Option<String>,
+}
+
+impl Game for Loader {
+    fn init(&mut self, app: &mut App) {
+        let source = Rc::clone(&self.source);
+        self.loading = Some(app.spawn(async move { load::load(source.as_ref()).await }));
+    }
+
+    fn update(&mut self, app: &mut App, step: f32) {
+        if let Some(done) = self.loading.as_mut().and_then(Task::take) {
+            self.loading = None;
+            match done.and_then(Arena::new) {
+                Ok(arena) => self.arena = Some(arena),
+                Err(e) => self.error = Some(e),
+            }
+        }
+        match &mut self.arena {
+            Some(arena) => arena.update(app, step),
+            None if app.input().key_pressed(KeyCode::Escape) => app.exit(),
+            None => {}
+        }
+    }
+
+    fn draw(&mut self, app: &mut App) {
+        if let Some(arena) = &mut self.arena {
+            arena.draw(app);
+            return;
+        }
+        let line = match &self.error {
+            Some(e) => format!(
+                "cannot load the game from {}: {e}",
+                self.source.root().display()
+            ),
+            None => "loading...".to_owned(),
+        };
+        let mut overlay = Overlay::new();
+        overlay.text(&BitmapFont::DEBUG, MARGIN, MARGIN, TEXT_SCALE, WHITE, &line);
+        app.render(&Frame {
+            overlay: Some(&overlay),
+            ..Frame::default()
+        });
+    }
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    runtime::run(Config::default(), Arena::new()?)?;
+    let folder = std::env::args_os().nth(1).map_or_else(
+        || arena::names::ASSET_FOLDER.into(),
+        std::path::PathBuf::from,
+    );
+    let game = Loader {
+        source: Rc::new(DiskSource::new(folder)),
+        loading: None,
+        arena: None,
+        error: None,
+    };
+    runtime::run(Config::default(), game)?;
     Ok(())
 }
 
@@ -309,12 +379,15 @@ mod tests {
 
     #[test]
     fn a_new_game_builds_and_restarts() {
-        let mut arena = Arena::new().unwrap();
+        let mut arena = Arena::new(load::committed()).unwrap();
         assert_eq!(arena.playing.len(), 2);
         arena.round.walker.position = Vec3::splat(3.0);
         arena.yaw = 1.0;
         arena.restart();
-        assert_eq!(arena.round.walker.position, level::START);
+        assert_eq!(
+            arena.round.walker.position,
+            arena::make::level::layout::START
+        );
         assert!(arena.error.is_none() && arena.yaw == 0.0);
     }
 }

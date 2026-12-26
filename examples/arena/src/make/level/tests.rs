@@ -1,8 +1,13 @@
 use physics::{Filter, Hit, World};
 use runtime::glam::{Mat4, Vec3};
-use runtime::scene::{Pose, Value};
+use runtime::scene::{Level, Pose, Value};
 
+use super::layout::LEDGE_TOP;
 use super::*;
+
+fn test_level() -> Level {
+    Level::new(super::test_level())
+}
 
 #[test]
 fn the_engine_reads_it_as_a_level() {

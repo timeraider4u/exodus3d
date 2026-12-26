@@ -17,11 +17,6 @@ const CHUNK_HEADER: u32 = 8;
 const FORM_TYPE: u32 = 4;
 /// Bytes of the `fmt ` chunk's data for PCM.
 const FMT_LEN: u32 = 16;
-/// Bytes before the first sample: the RIFF header, the form type, the
-/// `fmt ` chunk and the `data` chunk's header.
-#[cfg(test)]
-pub(crate) const WAV_HEADER_LEN: usize =
-    (CHUNK_HEADER + FORM_TYPE + CHUNK_HEADER + FMT_LEN + CHUNK_HEADER) as usize;
 /// The `fmt ` chunk's format tag for integer PCM.
 const FORMAT_PCM: u16 = 1;
 

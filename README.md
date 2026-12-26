@@ -15,6 +15,11 @@ exodus3d is an independent project. It is not affiliated with Genesis3D, with th
 [Genesis3D 3.x](https://genesis3d.com/licensing.html) engine, or with their authors. It contains no
 Genesis3D code: see [Clean-room rewrite](#clean-room-rewrite).
 
+![The example game in examples/arena: a brick hall with pillars, a metal dais, a glowing crystal and a striped sliding door](docs/images/arena.png)
+
+*The example game (`examples/arena`), stage 1. Every texture, model and sound in it is made by its
+own code.*
+
 ## Status
 
 Early work. Milestones 1 to 5 of 8 are in place: the workspace, and the conversion of old

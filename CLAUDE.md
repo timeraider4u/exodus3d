@@ -1,6 +1,6 @@
 # Notes for Claude
 
-Follow the "Rules for contributors" in `README.md`. The rule below is also
+Follow the rules in `docs/CONTRIBUTING.md`. The rule below is also
 there; it is repeated here because no tool checks it.
 
 ## No magic numbers

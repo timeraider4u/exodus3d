@@ -22,12 +22,19 @@
 //!
 //! The same code runs natively and in browsers. In a browser the window is
 //! a canvas added to the page, filling it; [`run`] returns at once and the
-//! browser drives the frames.
+//! browser drives the frames. WebGPU is used where the browser has it, and
+//! WebGL2 elsewhere; `?backend=webgl2` or `?backend=webgpu` in the page
+//! address keeps to one ([`App::backend`] tells which runs).
 
 mod app;
 mod clock;
 mod input;
+#[cfg(any(target_arch = "wasm32", test))]
+mod page;
+mod pointer;
 mod tasks;
+#[cfg(target_arch = "wasm32")]
+mod web;
 mod window;
 
 use std::time::Duration;

@@ -14,7 +14,7 @@ web-time.workspace = true
 winit.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-web-sys = { workspace = true, features = ["console", "Document", "Element", "HtmlCanvasElement", "Window"] }
+web-sys = { workspace = true, features = ["console", "Document", "Element", "HtmlCanvasElement", "HtmlElement", "Location", "Node", "Window"] }
 wasm-bindgen.workspace = true
 
 [dev-dependencies]

@@ -5,6 +5,10 @@
 /// game takes another on its command line.
 pub const ASSET_FOLDER: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/assets");
 
+/// Where a browser fetches the asset files from, relative to the page:
+/// `scripts/web-build.sh` copies them into this folder beside it.
+pub const WEB_ASSET_URL: &str = "assets";
+
 /// The test level.
 pub const LEVEL_FILE: &str = "level.glb";
 /// The crystal model.

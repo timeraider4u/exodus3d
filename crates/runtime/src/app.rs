@@ -14,6 +14,7 @@ use crate::{Config, Game};
 /// work, and requests to the window.
 pub struct App {
     renderer: Renderer,
+    backend: wgpu::Backend,
     /// Input since the last update, which updates see.
     update_input: Input,
     /// Input since the last draw, which draws see.
@@ -49,9 +50,15 @@ impl std::fmt::Debug for App {
 }
 
 impl App {
-    pub(crate) fn new(renderer: Renderer, size: (u32, u32), step: f32) -> Self {
+    pub(crate) fn new(
+        renderer: Renderer,
+        backend: wgpu::Backend,
+        size: (u32, u32),
+        step: f32,
+    ) -> Self {
         Self {
             renderer,
+            backend,
             update_input: Input::default(),
             draw_input: Input::default(),
             drawing: false,
@@ -75,6 +82,12 @@ impl App {
     /// The renderer, to upload models and images.
     pub fn renderer(&mut self) -> &mut Renderer {
         &mut self.renderer
+    }
+
+    /// The graphics interface the renderer draws with, such as
+    /// `BrowserWebGpu`, or `Gl` for WebGL2 in a browser.
+    pub fn backend(&self) -> wgpu::Backend {
+        self.backend
     }
 
     /// Keyboard and mouse. In [`Game::update`], "pressed", "released",
@@ -141,14 +154,18 @@ impl App {
     }
 
     /// Turns mouse look on or off. While on, the pointer is hidden and held
-    /// in the window, and [`Input::mouse_motion`] gives the movement. In a
-    /// browser the pointer can only be captured on a click, so there it
-    /// takes effect at the next mouse button press.
+    /// in the window, and [`Input::mouse_motion`] gives the movement.
+    ///
+    /// A browser locks the pointer only right after a click, so there mouse
+    /// look takes effect when it is turned on in answer to a click (in the
+    /// update that sees the press), or else at the next click. When the
+    /// browser gives the pointer back, as it does on Escape, mouse look
+    /// turns off.
     pub fn set_mouse_look(&mut self, on: bool) {
         self.requests.mouse_look = on;
     }
 
-    /// Whether mouse look is asked for.
+    /// Whether mouse look is on: asked for, and not ended by the browser.
     pub fn mouse_look(&self) -> bool {
         self.requests.mouse_look
     }

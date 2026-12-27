@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Arena · exodus3d</title>
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+      background: #111;
+      color: #ddd;
+      font: 18px sans-serif;
+    }
+    /* Shown while the game downloads and starts. The game's canvas,
+       added after it, covers it once it draws. */
+    #loading {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    canvas {
+      position: fixed;
+      inset: 0;
+      outline: none;
+    }
+    /* Why the game could not start, if it could not. */
+    .exodus3d-error {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      margin: 0;
+      padding: 1em;
+      background: #400;
+      color: #fdd;
+    }
+  </style>
+</head>
+<body>
+  <div id="loading">Loading the arena…</div>
+  <script type="module">
+    import init from "./arena.js";
+    init().catch((error) => {
+      document.getElementById("loading").textContent =
+        "The game could not start: " + error;
+    });
+  </script>
+</body>
+</html>

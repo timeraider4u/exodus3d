@@ -17,18 +17,15 @@ mod load;
 mod movers;
 mod round;
 
-use std::rc::Rc;
-
-use assets::DiskSource;
 use audio::{Audio, Emitter, Listener, Mix, PlaySettings};
-use load::{Assets, Sounds};
+use load::{Assets, Loader, Sounds, Source};
 use round::Round;
 use runtime::glam::{EulerRot, Mat4, Quat, Vec3};
 use runtime::render::{
     BitmapFont, Camera, DrawItem, Frame, ModelHandle, Overlay, PointLight, WHITE,
 };
 use runtime::scene::{Level, Scene};
-use runtime::{App, Config, Game, KeyCode, MouseButton, Task};
+use runtime::{App, Config, Game, KeyCode, MouseButton};
 
 const WALK_SPEED: f32 = 4.0;
 const RUN_SPEED: f32 = 6.5;
@@ -49,6 +46,9 @@ const LINE: f32 = 20.0;
 /// Margin of the overlay text from the screen's edges.
 const MARGIN: f32 = 8.0;
 const SECONDS_PER_MINUTE: f32 = 60.0;
+/// Whether Escape can end the game. A page in a browser stays open, and
+/// the browser itself frees the pointer on Escape.
+const CAN_QUIT: bool = !cfg!(target_arch = "wasm32");
 
 /// The models once uploaded to the GPU.
 struct Models {
@@ -195,7 +195,7 @@ impl Game for Arena {
         if escape {
             if app.mouse_look() {
                 app.set_mouse_look(false);
-            } else {
+            } else if CAN_QUIT {
                 app.exit();
             }
         }
@@ -291,78 +291,34 @@ impl Arena {
                 clock(took)
             ));
         }
-        lines.push(format!("{:.0} fps", app.fps()));
+        lines.push(format!("{:.0} fps, {}", app.fps(), app.backend()));
         lines.push(if app.mouse_look() {
             "WASD walk, Shift run, Space jump, R new round, Esc frees the mouse".to_owned()
-        } else {
+        } else if CAN_QUIT {
             "click for mouse look; Esc quits".to_owned()
+        } else {
+            "click for mouse look".to_owned()
         });
         lines
     }
 }
 
-/// The game while its files load, then while it plays.
-struct Loader {
-    source: Rc<DiskSource>,
-    loading: Option<Task<Result<Assets, String>>>,
-    arena: Option<Arena>,
-    error: Option<String>,
-}
-
-impl Game for Loader {
-    fn init(&mut self, app: &mut App) {
-        let source = Rc::clone(&self.source);
-        self.loading = Some(app.spawn(async move { load::load(source.as_ref()).await }));
-    }
-
-    fn update(&mut self, app: &mut App, step: f32) {
-        if let Some(done) = self.loading.as_mut().and_then(Task::take) {
-            self.loading = None;
-            match done.and_then(Arena::new) {
-                Ok(arena) => self.arena = Some(arena),
-                Err(e) => self.error = Some(e),
-            }
-        }
-        match &mut self.arena {
-            Some(arena) => arena.update(app, step),
-            None if app.input().key_pressed(KeyCode::Escape) => app.exit(),
-            None => {}
-        }
-    }
-
-    fn draw(&mut self, app: &mut App) {
-        if let Some(arena) = &mut self.arena {
-            arena.draw(app);
-            return;
-        }
-        let line = match &self.error {
-            Some(e) => format!(
-                "cannot load the game from {}: {e}",
-                self.source.root().display()
-            ),
-            None => "loading...".to_owned(),
-        };
-        let mut overlay = Overlay::new();
-        overlay.text(&BitmapFont::DEBUG, MARGIN, MARGIN, TEXT_SCALE, WHITE, &line);
-        app.render(&Frame {
-            overlay: Some(&overlay),
-            ..Frame::default()
-        });
-    }
-}
-
+#[cfg(not(target_arch = "wasm32"))]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let folder = std::env::args_os().nth(1).map_or_else(
         || arena::names::ASSET_FOLDER.into(),
         std::path::PathBuf::from,
     );
-    let game = Loader {
-        source: Rc::new(DiskSource::new(folder)),
-        loading: None,
-        arena: None,
-        error: None,
-    };
-    runtime::run(Config::default(), game)?;
+    let from = folder.display().to_string();
+    runtime::run(Config::default(), Loader::new(Source::new(folder), from))?;
+    Ok(())
+}
+
+/// In a browser, the files are fetched from beside the page.
+#[cfg(target_arch = "wasm32")]
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let url = arena::names::WEB_ASSET_URL;
+    runtime::run(Config::default(), Loader::new(Source::new(url), url.into()))?;
     Ok(())
 }
 

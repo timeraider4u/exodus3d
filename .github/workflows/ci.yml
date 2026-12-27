@@ -35,6 +35,12 @@ jobs:
       - name: Install cargo-deny
         run: cargo install --locked cargo-deny
 
+      # Must match the wasm-bindgen version in Cargo.lock; scripts/web-build.sh checks.
+      - name: Install wasm-bindgen-cli
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@0.2.130
+
       - name: Run all checks
         run: scripts/ci.sh
 

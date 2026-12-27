@@ -36,7 +36,7 @@ textures to PNG, of compiled levels and actors to glTF, and of editable levels t
 | `crates/audio` | Sound on kira: `.wav` files decoded into memory, played once or looping with volume, pan and rate, many at once under a master volume and mute, and a helper that sets volume, pan and rate from where a sound is | Usable; `cargo run --release -p audio --example soundcheck -- <folder> [file.wav]` decodes every sound in a folder and plays one |
 | `crates/runtime` | Window, game loop and input on winit: a fixed update step, keyboard and mouse, mouse look with a captured pointer, loading while the game runs, and frame statistics; the same code runs in browsers | Usable; `cargo run --release -p runtime --example flythrough -- <folder> <level.glb>` flies through a level in a window |
 | `examples/walk` | Walks through a converted level with collision; doors and lifts open as the player comes near; an actor plays its motions; an optional sound plays where a door starts to move | `cargo run --release -p walk -- <folder> <level.glb> [actor.glb] [sound.wav]` |
-| `examples/arena` | The example game, stage 1: a test level with a sliding door, a lift that rides both ways and can be called, eight crystals to collect, sounds and a timer. It loads its files from `examples/arena/assets`, which its `make-assets` program makes by code; they are listed in `examples/arena/ASSETS.md` | `cargo run --release -p arena`; after changing the assets' code, `cargo run -p arena --bin make-assets` |
+| `examples/arena` | The example game, stage 1: a test level with a sliding door, a lift that rides both ways and can be called, eight crystals to collect, sounds and a timer. It loads its files from `examples/arena/assets`, which its `make-assets` program makes by code; they are listed in `examples/arena/ASSETS.md`. It also runs in browsers | `cargo run --release -p arena`; in a browser, see [Building](#building); after changing the assets' code, `cargo run -p arena --bin make-assets` |
 
 The other engine crate (`brush`), the editor and the
 example game in `examples/arena` follow in later milestones.
@@ -107,11 +107,27 @@ To open a converted level in TrenchBroom:
    `migrate textures path/to/gedit.txl -o game/textures` gives `game/textures/gedit/*.png`.
 3. In TrenchBroom's preferences, set the game path of Exodus3D to `game`, then open the `.map`.
 
+To play the example game in a web browser (Firefox or Chrome, with WebGPU or WebGL2), build it
+into `target/web/arena` and serve that folder over HTTP:
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install --locked wasm-bindgen-cli --version 0.2.130   # the version in Cargo.lock
+scripts/web-build.sh
+python3 -m http.server --directory target/web/arena 8000
+```
+
+Then open <http://localhost:8000>. Click into the page for mouse look and sound; Escape frees the
+mouse. The game uses WebGPU where the browser has it and WebGL2 elsewhere;
+<http://localhost:8000/?backend=webgl2> or `?backend=webgpu` keeps to one, and the overlay shows
+which runs (`webgpu` or `gl`).
+
 To run every check that continuous integration runs:
 
 ```sh
 rustup target add wasm32-unknown-unknown
 cargo install --locked cargo-deny
+cargo install --locked wasm-bindgen-cli --version 0.2.130
 scripts/ci.sh
 ```
 

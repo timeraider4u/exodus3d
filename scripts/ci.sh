@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # All checks that continuous integration runs. Run it locally before a commit:
 #   scripts/ci.sh
-# The checks run on Linux and need the wasm32-unknown-unknown target and
-# cargo-deny (`cargo install --locked cargo-deny`).
+# The checks run on Linux and need the wasm32-unknown-unknown target,
+# cargo-deny (`cargo install --locked cargo-deny`) and wasm-bindgen-cli at
+# the version in Cargo.lock (see scripts/web-build.sh).
 set -euo pipefail
 
 export PATH="$HOME/.cargo/bin:$PATH"
@@ -33,6 +34,10 @@ for crate in "${WASM_CRATES[@]}"; do
         cargo clippy -p "$crate" --target wasm32-unknown-unknown --locked -- -D warnings
     fi
 done
+
+step "the example game for browsers"
+cargo clippy -p arena --target wasm32-unknown-unknown --locked -- -D warnings
+scripts/web-build.sh
 
 step "file sizes (at most 400 lines a file)"
 scripts/check-file-size.sh

@@ -1,0 +1,99 @@
+# Tools and example programs
+
+## `migrate`: converting old files
+
+`migrate` converts old game files to the new formats. The original files are never changed. Each
+command takes a single file or a whole folder, writes into the folder given with `-o`, and reports
+what it converted, with anything that was dropped or approximated.
+
+```sh
+cargo run -p migrate -- --help
+```
+
+### Textures and images to PNG
+
+```sh
+cargo run --release -p migrate -- textures path/to/old/files -o converted
+```
+
+It reads texture libraries (`.txl`), native bitmaps, `.bmp` files, and the old editor's `EEGC`,
+`WAD2`, `.gfx` and `.pal` files. An `A_NAME.bmp` beside `NAME.bmp` becomes that image's alpha
+channel.
+
+### Compiled levels (`.bsp`) to glTF 2.0 (`.glb`)
+
+```sh
+cargo run --release -p migrate -- levels path/to/levels -o converted
+```
+
+Each level becomes one `.glb` with its geometry and textures, its lights as `KHR_lights_punctual`
+point lights, every entity as a node with its key/value pairs in `extras`, and the motions of doors
+and lifts as animations. One old unit becomes one centimetre (`--scale` changes this). The baked
+lightmaps are not carried over: the new engine rebuilds lighting from the lights.
+
+### Actors (`.act`) to `.glb`
+
+```sh
+cargo run --release -p migrate -- actors path/to/actors -o converted
+```
+
+Each actor becomes one `.glb` with a skeleton (one node per bone), the body as a skinned mesh with
+its textures, and every motion as a named animation. Motion curves are sampled at 30 frames per
+second, so Blender and other tools play them as spec 5.10 describes. Actors keep the coordinates
+of their files, in which characters stand along +Z (see [SPEC_QUESTIONS.md](SPEC_QUESTIONS.md)
+Q-002).
+
+### Editable levels (`.3dt`) to Valve 220 `.map`
+
+```sh
+cargo run --release -p migrate -- maps path/to/levels -o converted
+```
+
+TrenchBroom and other map editors open the result. Subtract and hollow brushes are carried out,
+since a `.map` has neither, and every face keeps its texture alignment. Levels are turned to stand
+along +Z as map editors expect, without mirroring. Each `.map` gets a side file, `.extras.json`,
+with what a `.map` cannot hold: face and brush properties (sky, light, transparency, detail and so
+on), model motions, groups and compiler settings.
+
+To open a converted level in TrenchBroom:
+
+1. Copy `tools/trenchbroom/Exodus3D` into TrenchBroom's `games` folder (on Linux
+   `~/.TrenchBroom/games`).
+2. Convert the level's texture library into a `textures` folder:
+   `migrate textures path/to/gedit.txl -o game/textures` gives `game/textures/gedit/*.png`.
+3. In TrenchBroom's preferences, set the game path of Exodus3D to `game`, then open the `.map`.
+
+## Example programs
+
+Each engine crate has a small program that tries it out on converted files. `<folder>` is the
+folder the files are loaded from; the `.glb` and `.wav` names are relative to it.
+
+| Command | What it does |
+|---|---|
+| `cargo run -p scene --example inspect -- <folder> <file.glb>...` | Prints the scene data it reads from each file |
+| `cargo run -p render --example snapshot -- <folder> <level.glb> [actor.glb] <out>` | Renders a level to PNG files |
+| `cargo run --release -p physics --example walkcheck -- <folder> <level.glb>` | Walks a character through a level and reports |
+| `cargo run --release -p audio --example soundcheck -- <folder> [file.wav]` | Decodes every sound in a folder and plays one |
+| `cargo run --release -p runtime --example flythrough -- <folder> <level.glb>` | Flies through a level in a window |
+| `cargo run --release -p walk -- <folder> <level.glb> [actor.glb] [sound.wav]` | Walks through a level with collision, doors and lifts, an actor and a sound |
+
+## The example game
+
+```sh
+cargo run --release -p arena                    # play it
+cargo run -p arena --bin make-assets            # remake examples/arena/assets after changing their code
+```
+
+The game loads its files from `examples/arena/assets`; they are listed in
+[`examples/arena/ASSETS.md`](../examples/arena/ASSETS.md). For the browser build see
+[BUILDING.md](BUILDING.md#in-a-web-browser).
+
+## Scripts
+
+| Script | What it does |
+|---|---|
+| `scripts/ci.sh` | Every check of continuous integration |
+| `scripts/web-build.sh` | Builds the example game for browsers into `target/web/arena` |
+| `scripts/fuzz.sh [seconds]` | Runs every fuzz target (nightly Rust and cargo-fuzz) |
+| `scripts/sample-run.sh [samples] [out]` | Converts the original sample files, for [METRICS.md](METRICS.md) |
+| `scripts/metrics.sh` | Prints the figures of [METRICS.md](METRICS.md) |

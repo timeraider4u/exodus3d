@@ -19,6 +19,9 @@ Genesis3D code: see [Clean-room rewrite](#clean-room-rewrite).
 
 *The example game (`examples/arena`), stage 1. Every texture, model and sound in it is made by its
 own code.*
+**[Play it in your browser](https://timeraider4u.github.io/exodus3d/)** (Firefox or Chrome; click
+into the page for mouse look and sound). It is published from `main` by
+`.github/workflows/pages.yml`.
 
 ## Status
 

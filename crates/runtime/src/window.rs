@@ -15,14 +15,17 @@ use std::task::{Context, Poll, Waker};
 use render::{Renderer, wgpu};
 use scene::glam::Vec2;
 use winit::application::ApplicationHandler;
-use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
+use winit::dpi::{LogicalSize, PhysicalSize};
 use winit::event::{DeviceEvent, DeviceId, ElementState, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, OwnedDisplayHandle};
 use winit::keyboard::PhysicalKey;
-use winit::window::{CursorGrabMode, Window, WindowId};
+use winit::window::{Window, WindowId};
 
 use crate::app::{App, Runner};
 use crate::input::Input;
+use crate::pointer::Pointer;
+#[cfg(target_arch = "wasm32")]
+use crate::web::report;
 use crate::{Config, Game, clock};
 
 /// Pixels of a touchpad scroll that count as one wheel line.
@@ -86,6 +89,7 @@ struct Gpu {
     device: wgpu::Device,
     queue: wgpu::Queue,
     config: wgpu::SurfaceConfiguration,
+    backend: wgpu::Backend,
 }
 
 enum State<G> {
@@ -98,8 +102,7 @@ enum State<G> {
         window: Arc<Window>,
         gpu: Box<Gpu>,
         runner: Box<Runner<G>>,
-        /// Whether the pointer is captured for mouse look now.
-        looking: bool,
+        pointer: Pointer,
     },
     Done,
 }
@@ -136,7 +139,7 @@ impl<G: Game> Shell<G> {
                 .map_err(|e| RunError::Window(e.to_string()))?,
         );
         #[cfg(target_arch = "wasm32")]
-        fill_page(&window);
+        crate::web::fill_page(&window);
         let start = Box::pin(start_gpu(
             self.display.clone(),
             Arc::clone(&window),
@@ -167,14 +170,15 @@ impl<G: Game> Shell<G> {
         };
         let renderer = Renderer::new(gpu.device.clone(), gpu.queue.clone(), gpu.config.format);
         let size = (gpu.config.width, gpu.config.height);
-        let app = App::new(renderer, size, self.config.fixed_step.as_secs_f32());
+        let step = self.config.fixed_step.as_secs_f32();
+        let app = App::new(renderer, gpu.backend, size, step);
         let runner = Box::new(Runner::new(game, app, &self.config));
         window.request_redraw();
         self.state = State::Running {
             window,
             gpu: Box::new(gpu),
             runner,
-            looking: false,
+            pointer: Pointer::default(),
         };
     }
 }
@@ -204,7 +208,7 @@ impl<G: Game> ApplicationHandler for Shell<G> {
             window,
             gpu,
             runner,
-            looking,
+            pointer,
         } = &mut self.state
         else {
             return;
@@ -212,7 +216,7 @@ impl<G: Game> ApplicationHandler for Shell<G> {
         let app = &mut runner.app;
         match event {
             WindowEvent::RedrawRequested => {
-                frame(window, gpu, runner, looking);
+                frame(window, gpu, runner, pointer);
                 if runner.app.requests.exit {
                     self.state = State::Done;
                     event_loop.exit();
@@ -233,9 +237,8 @@ impl<G: Game> ApplicationHandler for Shell<G> {
             WindowEvent::MouseInput { state, button, .. } => {
                 let down = state == ElementState::Pressed;
                 app.feed(|i| i.button(button, down));
-                // Browsers capture the pointer only during a click.
-                if down && app.requests.mouse_look && (!*looking || cfg!(target_arch = "wasm32")) {
-                    *looking = capture(window, true);
+                if down {
+                    pointer.clicked(window, &app.requests);
                 }
             }
             WindowEvent::CursorMoved { position, .. } => {
@@ -252,9 +255,7 @@ impl<G: Game> ApplicationHandler for Shell<G> {
             }
             WindowEvent::Focused(false) => {
                 app.feed(Input::release_all);
-                if *looking {
-                    *looking = capture(window, false);
-                }
+                pointer.release(window);
             }
             _ => {}
         }
@@ -271,16 +272,12 @@ impl<G: Game> ApplicationHandler for Shell<G> {
 }
 
 /// One frame: requests from the game, the game itself, then presenting.
-fn frame<G: Game>(window: &Window, gpu: &mut Gpu, runner: &mut Runner<G>, looking: &mut bool) {
+fn frame<G: Game>(window: &Window, gpu: &mut Gpu, runner: &mut Runner<G>, pointer: &mut Pointer) {
     let requests = &mut runner.app.requests;
     if let Some(title) = requests.title.take() {
         window.set_title(&title);
     }
-    let want = requests.mouse_look;
-    // Natively the pointer is captured at once; in a browser at a click.
-    if want != *looking && !(want && cfg!(target_arch = "wasm32")) {
-        *looking = capture(window, want);
-    }
+    pointer.before_frame(window, requests);
     let texture = match gpu.surface.get_current_texture() {
         wgpu::CurrentSurfaceTexture::Success(t) => Some((t, false)),
         wgpu::CurrentSurfaceTexture::Suboptimal(t) => Some((t, true)),
@@ -304,12 +301,7 @@ fn frame<G: Game>(window: &Window, gpu: &mut Gpu, runner: &mut Runner<G>, lookin
         }
         None => runner.frame(clock::now(), None),
     }
-    if *looking {
-        // Where the pointer cannot be locked, it is only kept inside the
-        // window; putting it back in the middle keeps it from the edges.
-        let size = window.inner_size();
-        let _ = window.set_cursor_position(PhysicalPosition::new(size.width / 2, size.height / 2));
-    }
+    pointer.after_frame(window, &runner.app.requests);
 }
 
 fn resize(gpu: &mut Gpu, size: PhysicalSize<u32>) {
@@ -318,31 +310,22 @@ fn resize(gpu: &mut Gpu, size: PhysicalSize<u32>) {
     gpu.surface.configure(&gpu.device, &gpu.config);
 }
 
-/// Hides and captures the pointer, or gives it back. Returns whether it is
-/// captured now. Locking keeps it still; where only confining works, the
-/// frame loop puts it back in the middle (requirement 9.2).
-fn capture(window: &Window, on: bool) -> bool {
-    if on {
-        let held = window
-            .set_cursor_grab(CursorGrabMode::Locked)
-            .or_else(|_| window.set_cursor_grab(CursorGrabMode::Confined))
-            .is_ok();
-        window.set_cursor_visible(!held);
-        held
-    } else {
-        let _ = window.set_cursor_grab(CursorGrabMode::None);
-        window.set_cursor_visible(true);
-        false
-    }
-}
-
 async fn start_gpu(
     display: OwnedDisplayHandle,
     window: Arc<Window>,
     vsync: bool,
 ) -> Result<Gpu, RunError> {
     let graphics = |e: &dyn fmt::Display| RunError::Graphics(e.to_string());
-    let descriptor = wgpu::InstanceDescriptor::new_with_display_handle_from_env(Box::new(display));
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        expect(unused_mut, reason = "only a browser's page picks the backends")
+    )]
+    let mut descriptor =
+        wgpu::InstanceDescriptor::new_with_display_handle_from_env(Box::new(display));
+    #[cfg(target_arch = "wasm32")]
+    {
+        descriptor.backends = crate::web::backends();
+    }
     #[cfg(not(target_arch = "wasm32"))]
     let instance = wgpu::Instance::new(descriptor);
     #[cfg(target_arch = "wasm32")]
@@ -368,26 +351,11 @@ async fn start_gpu(
         device,
         queue,
         config,
+        backend: adapter.get_info().backend,
     })
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 fn report(error: &RunError) {
     eprintln!("error: {error}");
-}
-
-#[cfg(target_arch = "wasm32")]
-fn report(error: &RunError) {
-    web_sys::console::error_1(&error.to_string().into());
-}
-
-/// Makes the canvas fill the page; winit then reports its real size.
-#[cfg(target_arch = "wasm32")]
-fn fill_page(window: &Window) {
-    use winit::platform::web::WindowExtWebSys;
-    if let Some(canvas) = window.canvas() {
-        let _ = canvas.set_attribute("style", "width: 100vw; height: 100vh; display: block");
-        let _ = canvas.set_attribute("tabindex", "0");
-        let _ = canvas.focus();
-    }
 }

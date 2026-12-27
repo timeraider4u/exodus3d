@@ -99,7 +99,7 @@ fn runner(game: Probe) -> Option<(Runner<Probe>, wgpu::Device)> {
         max_steps_per_frame: 4,
         ..Config::default()
     };
-    let app = App::new(renderer, (SIZE, SIZE), 0.01);
+    let app = App::new(renderer, wgpu::Backend::Noop, (SIZE, SIZE), 0.01);
     Some((Runner::new(game, app, &config), device))
 }
 
@@ -116,6 +116,7 @@ fn frames_run_init_updates_and_draws() {
     );
     assert_eq!(r.game.loaded, Some(42));
     assert_eq!(r.app.requests.title.as_deref(), Some("probe"));
+    assert_eq!(r.app.backend(), wgpu::Backend::Noop);
     // No render in draw: the runtime clears the window itself.
     assert_eq!(r.app.stats().draws, 0);
 

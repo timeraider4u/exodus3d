@@ -12,7 +12,8 @@ cd "$(dirname "$0")/.."
 ENGINE=(assets scene render physics audio runtime brush)
 MIGRATION=(legacy-formats migrate)
 EDITOR=(editor)
-OTHER_TOOLS=()
+# Folders, not crate names: the level walker is an example program.
+OTHER_TOOLS=(examples/walk)
 GAME_DIRS=(examples/arena)
 
 # Never counted: build output, Git data and generated files.
@@ -51,7 +52,7 @@ echo "|---|---|---|---|---|"
 for dir in crates/*/; do
     row "\`$(basename "$dir")\`" "$dir"
 done
-for dir in "${GAME_DIRS[@]}"; do [[ -d $dir ]] && row "\`$dir\`" "$dir"; done
+for dir in examples/*/; do [[ -d $dir ]] && row "\`${dir%/}\`" "$dir"; done
 row "**All Rust**" crates examples
 echo
 echo "| Group | \`.rs\` files | Code | Comment | Blank |"
@@ -62,12 +63,7 @@ mapfile -t editor < <(crate_dirs "${EDITOR[@]}")
 row "Engine" "${engine[@]}"
 row "Migration tools" "${migration[@]}"
 row "Editor" "${editor[@]}"
-if ((${#OTHER_TOOLS[@]})); then
-    mapfile -t other < <(crate_dirs "${OTHER_TOOLS[@]}")
-    row "Other tools" "${other[@]}"
-else
-    row "Other tools"
-fi
+row "Other tools" "${OTHER_TOOLS[@]}"
 row "Example game" "${GAME_DIRS[@]}"
 echo
 

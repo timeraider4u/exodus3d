@@ -117,6 +117,18 @@ ecb107476bcc693113ed10094e1f0c60d5ea5e8dea4cec9b46e117f50f44f7ca  FORMAT_SPEC.md
   `audio` crate's `soundcheck` example and compared with Python's `wave`
   module (`FORMAT_NOTES.md` FN-008). The fuzzer started from four sample
   sounds copied to the ignored corpus folder.
+- From `docs/spec/ENGINE_REQUIREMENTS.md`, for the rest of milestone 6
+  (2026-12-25 to 2026-12-27): the sections the code cites. These are 1.6,
+  2.1, 2.2, 4.2, 4.3 and 6.1-6.3 in `scene`; 1.6, 7.2, 7.4, 7.9-7.12 and
+  11.2 in `render`; 3.1-3.3, 3.7 and 4.4 in `physics`; 1.6, 9.1, 9.2 and
+  11.2 in `runtime`; and 3.3, 4.4 and 5.3 in the example game. This entry
+  was written at the end of milestone 6 from those citations, the commits
+  and the working plan; it was not kept step by step as before.
+- Sample files, for milestone 6: the converted sample levels and actors
+  (output of `migrate`, not the originals) were loaded by `scene`, drawn
+  by `render`'s snapshot example and walked through with `examples/walk`.
+  The example game uses none of them: its level, model, textures and
+  sounds are made by its own code (`examples/arena/ASSETS.md`).
 - `docs/BRIEF.md`.
 
 ## Web use
@@ -171,3 +183,9 @@ ecb107476bcc693113ed10094e1f0c60d5ea5e8dea4cec9b46e117f50f44f7ca  FORMAT_SPEC.md
   Genesis3D format. kira 0.12.6's own source (MIT or Apache-2.0, from
   crates.io) was read for its interfaces: sound data, handles, backends and
   the pan law.
+- Milestone 6, steps 5-8, 2026-12-25 to 2026-12-27: crate versions and
+  licences were checked as above (winit, web-time, wasm-bindgen). Tools
+  downloaded outside the repository: wasm-bindgen-cli from crates.io, at
+  the version in `Cargo.lock`, and Playwright 1.66.1 with its Chromium
+  build, to test the browser build locally. `.github/workflows/pages.yml`
+  uses GitHub's own Pages actions. No Genesis3D material was opened.

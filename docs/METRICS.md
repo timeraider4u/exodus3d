@@ -1,24 +1,27 @@
 # Metrics
 
-Status: after milestone 5 (editable levels). Measured 2026-12-25 at commit `4b15bec`.
+Status: after milestone 6 (runtime, example game stage 1 and web step 1). Measured 2026-12-28 at
+commit `df0d632`.
 
 The figures for the original Genesis3D 1.x code come from session 1's
 [`spec/METRICS.md`](spec/METRICS.md). Line counts show size, not quality. The new engine relies on
-external crates for much of its work, and their code is not counted in its lines. At this stage
-the new code is the workspace and the conversion of textures, compiled levels, actors and editable
-levels: it has no renderer, editor or game yet.
+external crates for much of its work (wgpu for graphics, rapier3d for collision, kira for sound,
+winit for windows and input), and their code is not counted in its lines. At this stage the new
+code is the workspace, the migration tools, the engine crates, the level walker and the example
+game's first stage: it has no editor yet.
 
 ## 1. How it was measured
 
 - **Tools:** cloc 1.98 (the version session 1 used) and cargo 1.100.1.
 - **Command:** `scripts/metrics.sh`, run in a fresh `git clone` of the commit above. It prints
-  sections 2 to 6 of this file.
+  sections 2 to 5 of this file, including the browser build.
 - **Left out:** `target/`, `.git/` and `Cargo.lock`. The workspace has no generated or vendored
   source files.
 - **Groups:**
   - **Engine:** `assets`, `scene`, `render`, `physics`, `audio`, `runtime` and `brush`.
   - **Migration tools:** `legacy-formats` and `migrate`.
   - **Editor:** `editor`.
+  - **Other tools:** the level walker, `examples/walk`.
   - **Example game:** `examples/arena`.
 - **Duplicates:** the new repository has no duplicated files, so its raw and "duplicates once"
   counts are the same.
@@ -27,64 +30,102 @@ levels: it has no renderer, editor or game yet.
 
 | Part | `.rs` files | Code | Comment | Blank |
 |---|---|---|---|---|
-| `assets` | 8 | 326 | 54 | 48 |
-| `legacy-formats` | 36 | 7 404 | 918 | 532 |
-| `migrate` | 33 | 6 154 | 602 | 463 |
-| **All Rust in `crates/`** | **77** | **13 884** | **1 574** | **1 043** |
+| `assets` | 8 | 330 | 55 | 49 |
+| `audio` | 9 | 1 111 | 187 | 150 |
+| `legacy-formats` | 42 | 7 602 | 970 | 573 |
+| `migrate` | 35 | 5 949 | 607 | 459 |
+| `physics` | 10 | 1 739 | 253 | 154 |
+| `render` | 21 | 2 684 | 266 | 202 |
+| `runtime` | 11 | 1 362 | 233 | 165 |
+| `scene` | 23 | 3 369 | 398 | 292 |
+| `examples/arena` | 19 | 1 885 | 325 | 188 |
+| `examples/walk` | 5 | 802 | 99 | 55 |
+| **All Rust in `crates/` and `examples/`** | **183** | **26 833** | **3 393** | **2 287** |
 
 | Group | `.rs` files | Code | Comment | Blank |
 |---|---|---|---|---|
-| Engine | 8 | 326 | 54 | 48 |
-| Migration tools | 69 | 13 558 | 1 520 | 995 |
+| Engine | 82 | 10 595 | 1 392 | 1 012 |
+| Migration tools | 77 | 13 551 | 1 577 | 1 032 |
 | Editor | — | — | — | — |
-| Other tools | — | — | — | — |
-| Example game | — | — | — | — |
+| Other tools | 5 | 802 | 99 | 55 |
+| Example game | 19 | 1 885 | 325 | 188 |
 
-The 8 fuzz targets in `fuzz/` (84 code lines) are outside `crates/` and appear only in section 4.
-The migration tools' figures include their tests and the test-only file writers.
+The renderer's 2 WGSL shaders (157 code lines) belong to the engine but are not Rust; they appear
+in section 4. The 9 fuzz targets in `fuzz/` (88 code lines) are outside `crates/` and also appear
+only in section 4. Each group's figures include its tests; the migration tools' also include the
+test-only file writers, and the example game's include `make-assets`, the program that makes its
+level, model and sounds.
 
 ## 3. Tests
 
-- **Test functions:** 145, plus 8 fuzz targets.
-- **Separate test files** (`tests/` folders): 13 files, with 2 329 code, 110 comment and 159 blank lines.
-- **Inline test modules** (`#[cfg(test)]`) are in 21 source files. cloc cannot separate their lines,
+- **Test functions:** 297, plus 9 fuzz targets. The renderer's tests draw offscreen on the GPU (in
+  CI on Mesa's software Vulkan driver) and read the pixels back.
+- **Separate test files** (`tests/` folders): 29 files, with 4 567 code, 212 comment and 347 blank
+  lines.
+- **Inline test modules** (`#[cfg(test)]`) are in 60 source files. cloc cannot separate their lines,
   so they are counted as code in section 2.
-- **Fuzzing** (2026-12-24, 5 minutes per target, local): about 202 million inputs over the 6
-  targets, no crash. The motion target found a slow, quadratic case, which is fixed. After the
-  refactoring, the level and motion targets ran 1 minute each again (13 million and 2 million
-  inputs), no crash. The new actor target ran 2 minutes from two sample actors (480 000 inputs,
-  larger than the others'), no crash. The editable-level target (2026-12-25) ran 5 minutes from
-  the two sample levels (18 000 inputs of up to 1.4 MB each), no crash.
-- **Line coverage** (`cargo llvm-cov`, all tests): 97.8% (97.6% at `d385bfc`, 96.7% at `6b992f3`, 89.6% at `2dd1a25`). What is
-  left is mostly checks that cannot fail, kept because the parsers may not panic.
+- **Fuzzing** (local, nightly Rust and cargo-fuzz): on 2026-12-24, 5 minutes per target, about 202
+  million inputs over the first 6 targets, no crash. The motion target found a slow, quadratic
+  case, which is fixed. After the refactoring, the level and motion targets ran 1 minute each again
+  (13 million and 2 million inputs), no crash. The actor target ran 2 minutes from two sample
+  actors (480 000 inputs, larger than the others'), no crash. The editable-level target
+  (2026-12-25) ran 5 minutes from the two sample levels (18 000 inputs of up to 1.4 MB each), and
+  the sound target (2026-12-25) 5 minutes from four sample sounds (52.9 million inputs), both with
+  no crash.
+- **Line coverage** (`cargo llvm-cov`, all tests): 95.9% at `df0d632` (97.8% at `4b15bec`, before the engine crates; 96.7% at
+  `6b992f3`, 89.6% at `2dd1a25`). What is left is mostly window and device code that tests do not
+  open, and checks that cannot fail, kept because the parsers may not panic.
 
 ## 4. All files
 
 | Language | Files | Code | Comment | Blank | What it is |
 |---|---|---|---|---|---|
-| Rust | 85 | 13 968 | 1 583 | 1 059 | Section 2, plus the fuzz targets |
-| Markdown | 12 | 3 018 | 0 | 886 | Documentation, including the 5 session 1 documents in `docs/spec/` |
-| Bourne Shell | 6 | 229 | 30 | 36 | `scripts/`: checks, metrics, fuzzing and the sample run |
-| TOML | 8 | 167 | 11 | 34 | Cargo manifests, formatter, lint, dependency and coverage settings |
-| YAML | 2 | 57 | 2 | 13 | CI workflow and Codecov settings |
-| JSON | 1 | 47 | 0 | 0 | Renovate settings |
-| **All** | **114** | **17 486** | **1 626** | **2 028** | |
+| Rust | 192 | 26 921 | 3 404 | 2 304 | Section 2, plus the fuzz targets |
+| Markdown | 16 | 3 114 | 0 | 887 | Documentation, including the 5 session 1 documents in `docs/spec/` |
+| TOML | 15 | 331 | 22 | 60 | Cargo manifests, formatter, lint, dependency and coverage settings |
+| Bourne Shell | 8 | 322 | 56 | 50 | `scripts/`: checks, metrics, fuzzing, the sample run, the web build and the Claude Code hook |
+| WGSL | 2 | 157 | 14 | 20 | The renderer's shaders |
+| YAML | 3 | 115 | 10 | 27 | CI and Pages workflows, Codecov settings |
+| JSON | 2 | 63 | 0 | 0 | Renovate and Claude Code settings |
+| HTML | 1 | 54 | 1 | 0 | The example game's web page |
+| Text | 1 | 3 | 0 | 0 | The allowlist of the file-size check |
+| **All** | **240** | **31 080** | **3 507** | **3 348** | |
 
 ## 5. Dependencies, unsafe code and program sizes
 
 | Measure | Value |
 |---|---|
-| Direct external dependencies | 9: `clap`, `gltf-json`, `png`, `serde_json`, `js-sys`, `wasm-bindgen`, `wasm-bindgen-futures` and `web-sys` (normal; `png` is also used by tests), `pollster` (tests only) |
+| Direct external dependencies | 18: `bytemuck`, `clap`, `font8x8`, `glam`, `gltf`, `gltf-json`, `js-sys`, `kira`, `png`, `rapier3d`, `serde_json`, `wasm-bindgen`, `wasm-bindgen-futures`, `web-sys`, `web-time`, `wgpu` and `winit` (normal; `png` and `serde_json` are also used by tests), `pollster` (tests only) |
 | Fuzzing only, outside the workspace | `libfuzzer-sys` |
-| Total external packages in `Cargo.lock`, all platforms | 59 |
-| Packages built for Linux (`x86_64-unknown-linux-gnu`) | 37 |
-| Packages built for browsers (`wasm32-unknown-unknown`) | 51 |
+| Total external packages in `Cargo.lock`, all platforms | 329 |
+| Packages built for Linux (`x86_64-unknown-linux-gnu`) | 176 |
+| Packages built for browsers (`wasm32-unknown-unknown`) | 148 |
 | Lines using `unsafe` in workspace code | 0 (forbidden in the workspace lints) |
-| `migrate` release program | 2 563 792 bytes |
-| Browser download | Not measured yet: there is no browser program before milestone 6 |
 
-All external dependencies are licensed MIT or Apache-2.0; `libfuzzer-sys` adds NCSA. `cargo deny`
-enforces the policy for the workspace.
+| Release program (Linux) | Size (bytes) |
+|---|---|
+| `migrate` | 2 644 672 |
+| `arena` (example game) | 15 411 296 |
+| `make-assets` (the example game's asset maker) | 1 138 080 |
+| `walk` (level walker) | 15 354 960 |
+
+**Browser download:** the example game's page, as `scripts/web-build.sh` builds it into
+`target/web/arena` and GitHub Pages serves it. Servers usually compress files, so the size with
+`gzip -9` is given too. `wasm-opt` is not used yet.
+
+| File | Size (bytes) | With `gzip -9` (bytes) |
+|---|---|---|
+| `arena_bg.wasm` (the game and engine) | 7 181 566 | 2 104 670 |
+| `arena.js` (wasm-bindgen's glue) | 155 594 | 23 969 |
+| `index.html` | 1 312 | 701 |
+| `assets/level.glb` | 53 812 | 29 966 |
+| `assets/crystal.glb` | 2 152 | 746 |
+| 4 sounds in `assets/` (`.wav`) | 159 376 | 154 091 |
+| **All** | **7 553 812** | **2 314 143** |
+
+All external dependencies are licensed under MIT, Apache-2.0, Unicode-3.0, Zlib or ISC, with one
+exception approved by the owner: `triple_buffer` (MPL-2.0), which `kira` needs. `libfuzzer-sys`
+adds NCSA. `cargo deny` enforces the policy for the workspace.
 
 ## 6. Migration results
 
@@ -178,22 +219,25 @@ listed in the report but is not a warning.
 
 The old figures are from session 1, measured on 2026-12-23. "Once" counts identical files once.
 
-| Measure | Genesis3D 1.x | exodus3d at `4b15bec` |
+| Measure | Genesis3D 1.x | exodus3d at `df0d632` |
 |---|---|---|
-| Engine: files | 470 (all languages, once; holds two separately evolved engine branches) | 8 `.rs` |
-| Engine: code lines | 105 000–120 000 for one copy (**estimate**, C, C++ and headers) | 326 |
-| Engine: comment lines | 31 538 (C, C++ and headers, both branches, once) | 54 |
-| Tools: code lines | 215 904 (editor, level compiler, actor and texture tools; C, C++ and headers, once) | 0: no editor or tools yet |
-| Migration tools: code lines | No counterpart | 13 558, of which about 4 900 are tests and test-file writers |
-| Sample game: code lines | 27 103 (GTest, C++ and headers) | 0: `examples/arena` comes in milestone 6 |
-| Languages | C, C++, headers, one assembler file, plus IDL, Windows resource scripts, HTML help and MSBuild project files | Rust, plus shell scripts, TOML, YAML, JSON and Markdown |
-| Dependencies | Bundled third-party code: DirectX 8.1 SDK headers, zziplib, FreeImage and others, 147 499 code lines (once) | External crates, not bundled: 9 direct, 59 in total; their lines are not counted |
+| Engine: files | 470 (all languages, once; holds two separately evolved engine branches) | 82 `.rs` and 2 WGSL shaders |
+| Engine: code lines | 105 000–120 000 for one copy (**estimate**, C, C++ and headers) | 10 595 Rust and 157 WGSL, tests included |
+| Engine: comment lines | 31 538 (C, C++ and headers, both branches, once) | 1 392 Rust and 14 WGSL |
+| Tools: code lines | 215 904 (editor, level compiler, actor and texture tools; C, C++ and headers, once) | 802: the level walker; no editor or other tools yet |
+| Migration tools: code lines | No counterpart | 13 551, tests and test-file writers included |
+| Sample game: code lines | 27 103 (GTest, C++ and headers) | 1 885 (`examples/arena`, stage 1, with its asset maker and tests) |
+| Languages | C, C++, headers, one assembler file, plus IDL, Windows resource scripts, HTML help and MSBuild project files | Rust and WGSL, plus shell scripts, TOML, YAML, JSON, HTML and Markdown |
+| Dependencies | Bundled third-party code: DirectX 8.1 SDK headers, zziplib, FreeImage and others, 147 499 code lines (once) | External crates, not bundled: 18 direct, 329 in total; their lines are not counted |
 
 **Only on one side:**
 
-- **Old only:** the assembler file, the Windows resource scripts and HTML help, and bundled
-  third-party source.
-- **New only:** the migration tools (textures to PNG, levels and actors to glTF, editable levels to `.map`), the asset-loading interface for
-  disk and browser, the browser build, and fuzz testing.
-- **Not comparable yet:** most rows, because the new side has only its workspace so far. The
-  comparison becomes meaningful from milestone 6 (engine) and milestone 7 (editor).
+- **Old only:** the assembler file, the Windows resource scripts and HTML help, bundled
+  third-party source, and engine features deferred past milestone 6: light styles, mirrors, sky
+  boxes, sprites, beams, procedural textures, rigid bodies and joints, blob shadows, shadows from
+  lights, visibility data, and networking with demos.
+- **New only:** the migration tools (textures to PNG, levels and actors to glTF, editable levels to
+  `.map`), the asset-loading interface for disk and browser, the browser build (WebGPU and WebGL2),
+  and fuzz testing.
+- **Not comparable yet:** the tools row, until the editor arrives in milestone 7, and the sample
+  game row: GTest is a full game, the arena is a first stage with one test level.

@@ -96,4 +96,4 @@ The game loads its files from `examples/arena/assets`; they are listed in
 | `scripts/web-build.sh` | Builds the example game for browsers into `target/web/arena` |
 | `scripts/fuzz.sh [seconds]` | Runs every fuzz target (nightly Rust and cargo-fuzz) |
 | `scripts/sample-run.sh [samples] [out]` | Converts the original sample files, for [METRICS.md](METRICS.md) |
-| `scripts/metrics.sh` | Prints the figures of [METRICS.md](METRICS.md) |
+| `scripts/metrics.sh` | Prints the figures of [METRICS.md](METRICS.md), including the browser download; builds the release programs and the web build first |

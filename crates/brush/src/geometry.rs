@@ -147,6 +147,11 @@ fn double_area(polygon: &[V3]) -> f64 {
     length(sum)
 }
 
+/// The area of a flat polygon.
+pub fn polygon_area(polygon: &[V3]) -> f64 {
+    double_area(polygon) * 0.5
+}
+
 /// A convex solid: the points behind all of its planes.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Solid<F> {

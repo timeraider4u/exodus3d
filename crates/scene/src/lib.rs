@@ -42,7 +42,7 @@ pub use animation::{Animation, Channel, Interpolation, Keys, Lerp, Track};
 pub use entity::{Entities, Entity, EntityId, FieldDef, FieldType, Value};
 pub use error::SceneError;
 pub use image::Image;
-pub use level::{Level, Model, ModelId, Sky};
+pub use level::{DEFAULT_LIGHT_VALUE, LIGHT_CANDELA_PER_SQUARE_METRE, Level, Model, ModelId, Sky};
 pub use material::{AlphaMode, Filter, Material, Sampler, TextureRef, Wrap};
 pub use mesh::{Mesh, Primitive, transformed_box};
 pub use pose::Pose;

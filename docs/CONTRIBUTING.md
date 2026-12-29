@@ -14,7 +14,7 @@ How to build and run the checks is in [BUILDING.md](BUILDING.md).
 | `crates/physics` | Collision on rapier3d, and a walking character that climbs steps and rides lifts |
 | `crates/audio` | Sound on kira, placed where it comes from |
 | `crates/runtime` | Window, game loop and input on winit, the same on Linux and in browsers |
-| `crates/brush` | Brush geometry and the level editor's files: Valve 220 `.map` with a JSON side file |
+| `crates/brush` | Brush geometry and the level editor's files (Valve 220 `.map` with a JSON side file), and the level build: brushes to a playable scene, with a leak check |
 | `examples/walk` | Walks through a converted level with collision, doors, lifts and an actor |
 | `examples/arena` | The example game |
 

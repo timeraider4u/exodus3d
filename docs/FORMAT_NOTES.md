@@ -140,3 +140,38 @@ centre, normal, texture and texture coordinates (spec 4.7, 6.6a).
   32-bit floats and the extensible header, mono or stereo, and skips other
   chunks.
 
+
+## FN-009: the compiled levels draw door brushes and leave out faces that look out of the level
+
+- **Spec:** 4.10 calls the Area content "not visible"; 6.5 lists the Area
+  brush flag; FN-007 found that the compiler draws both sides of
+  see-through and empty brushes. Nothing says which faces the compiler
+  leaves out besides those inside other brushes.
+- **Files:** `genvs.3dt` and `genvs2.3dt`, converted by `migrate maps` and
+  built by the `brush` crate's build example; `genvs.bsp` and `genvs2.bsp`,
+  converted by `migrate levels`.
+- **Observation (2026-12-29):**
+  - All brushes with the Area flag (5 in `genvs`, 14 in `genvs2`) belong
+    to moving models such as doors and also have Solid (0x8001); the
+    compiled levels draw their faces. Brushes with Hint alone (0x4000) are
+    not drawn.
+  - With every face that no other solid brush covers, the build drew about
+    twice the compiled area (16 379 m² against 8 044 m² in `genvs`). The
+    extra faces look out of the rooms: into the space around the level, or
+    into sealed pockets between brushes. Leaving out each face side whose
+    front is space no entity reaches (found by a flood over cubes of 16
+    units in `genvs` and 32 in `genvs2`), 98.6% and 99.6% of the compiled
+    area lies on a built face with the same plane and texture, and 94.0%
+    and 98.0% of the built area lies on a compiled face.
+  - Of the two sides of an empty brush, only those facing reachable space
+    are compiled: the lava surface in `genvs2` is drawn from above only
+    (372 m² compiled, against 757 m² for both sides).
+  - Most of the built area left over looks into gaps narrower than a cube,
+    such as a gap of about 7 units between floor brushes in `genvs`, where
+    the flood cannot tell; the build keeps those faces. Leaving them out
+    too loses visible faces (97.7% and 99.1% of the compiled area found).
+- **Conclusion:** the build draws brushes with Solid, Window or Empty unless
+  they have Clip, Hint or Subtract, whatever their Area flag, and leaves out
+  face sides that look into space no entity reaches when some entity sits
+  in enclosed space. Texture coordinates were not compared here: they
+  follow from the converted faces, which FN-007 checked.

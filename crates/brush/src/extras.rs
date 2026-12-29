@@ -19,6 +19,41 @@ pub const VERSION: u32 = 1;
 /// levels (about 2.3 MB each).
 pub const MAX_EXTRAS_BYTES: usize = 128 << 20;
 
+/// The largest translucency value: fully opaque (spec 6.6a, 0–255).
+pub const MAX_TRANSLUCENCY: f64 = 255.0;
+
+/// Brush flags as the side file stores them: the bits of `FORMAT_SPEC.md`
+/// 6.5, kept unchanged from the old editable levels. Only those the build
+/// reads are named here.
+pub mod brush_flags {
+    /// Solid and visible.
+    pub const SOLID: u32 = 0x1;
+    /// Solid, visible and see-through.
+    pub const WINDOW: u32 = 0x2;
+    /// Not solid but visible, such as water.
+    pub const EMPTY: u32 = 0x40;
+    /// A cutting brush: removes its volume from earlier brushes of the
+    /// same model (spec 6.6).
+    pub const SUBTRACT: u32 = 0x80;
+    /// Solid but invisible.
+    pub const CLIP: u32 = 0x100;
+    /// A thin brush whose faces are drawn from both sides.
+    pub const SHEET: u32 = 0x800;
+    /// An extra split for the old visibility calculation; not drawn.
+    pub const HINT: u32 = 0x4000;
+}
+
+/// Face flags as the side file stores them: the bits of `FORMAT_SPEC.md`
+/// 6.6a. Only those the build reads are named here.
+pub mod face_flags {
+    /// The sky shows through the face.
+    pub const SKY: u32 = 0x4;
+    /// The face is drawn from both sides.
+    pub const SHEET: u32 = 0x400;
+    /// The face is see-through by its translucency value.
+    pub const TRANSPARENT: u32 = 0x800;
+}
+
 /// A brush fingerprint ([`crate::map::MapBrush::fingerprint`]) as the side
 /// file stores it: 16 lower-case hex digits.
 pub fn fingerprint_text(fingerprint: u64) -> String {
@@ -175,7 +210,9 @@ pub struct Path {
 /// A list of keys.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Keys {
-    /// Interpolation code: 0 step, 1 linear, 2 cubic (spec 5.10).
+    /// Interpolation code of spec 5.10: for translations 0 linear,
+    /// 1 Hermite, 2 Hermite with zero tangents; for rotations 0 linear,
+    /// 1 slerp, 2 squad.
     pub interpolation: u32,
     /// Whether the keys loop.
     pub looped: bool,

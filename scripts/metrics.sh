@@ -12,7 +12,8 @@ cd "$(dirname "$0")/.."
 ENGINE=(assets scene render physics audio runtime brush)
 MIGRATION=(legacy-formats migrate)
 EDITOR=(editor)
-OTHER_TOOLS=()
+# Folders, not crate names: the level walker is an example program.
+OTHER_TOOLS=(examples/walk)
 GAME_DIRS=(examples/arena)
 
 # Never counted: build output, Git data and generated files.
@@ -51,7 +52,7 @@ echo "|---|---|---|---|---|"
 for dir in crates/*/; do
     row "\`$(basename "$dir")\`" "$dir"
 done
-for dir in "${GAME_DIRS[@]}"; do [[ -d $dir ]] && row "\`$dir\`" "$dir"; done
+for dir in examples/*/; do [[ -d $dir ]] && row "\`${dir%/}\`" "$dir"; done
 row "**All Rust**" crates examples
 echo
 echo "| Group | \`.rs\` files | Code | Comment | Blank |"
@@ -62,12 +63,7 @@ mapfile -t editor < <(crate_dirs "${EDITOR[@]}")
 row "Engine" "${engine[@]}"
 row "Migration tools" "${migration[@]}"
 row "Editor" "${editor[@]}"
-if ((${#OTHER_TOOLS[@]})); then
-    mapfile -t other < <(crate_dirs "${OTHER_TOOLS[@]}")
-    row "Other tools" "${other[@]}"
-else
-    row "Other tools"
-fi
+row "Other tools" "${OTHER_TOOLS[@]}"
 row "Example game" "${GAME_DIRS[@]}"
 echo
 
@@ -148,4 +144,22 @@ for b in $bins; do
     echo "| \`$b\` | $(stat -c %s "target/release/$b") |"
 done
 echo
-echo "Browser download: not measured yet (no browser build before milestone 6)."
+
+# The browser download is everything scripts/web-build.sh puts in the page's
+# folder. Servers usually compress it, so the gzip size is given too.
+WEB_OUT=target/web/arena
+echo "## Browser download"
+echo
+scripts/web-build.sh >/dev/null
+echo "Folder \`$WEB_OUT\`, as built by \`scripts/web-build.sh\` (no \`wasm-opt\`):"
+echo
+echo "| File | Size (bytes) | With \`gzip -9\` (bytes) |"
+echo "|---|---|---|"
+raw_sum=0 gz_sum=0
+while IFS= read -r f; do
+    raw=$(stat -c %s "$f")
+    gz=$(gzip -9 -c "$f" | wc -c)
+    raw_sum=$((raw_sum + raw)) gz_sum=$((gz_sum + gz))
+    echo "| \`${f#"$WEB_OUT"/}\` | $raw | $gz |"
+done < <(find "$WEB_OUT" -type f | sort)
+echo "| **All** | **$raw_sum** | **$gz_sum** |"

@@ -24,9 +24,11 @@ Chrome; click into the page for mouse look and sound), or on Linux with
 
 ## Status
 
-Work in progress. Old textures, levels and actors already convert to the new formats, and the
-example game's first stage plays on Linux and in browsers. The level editor and the other tools
-are still to come; the [milestones](docs/BRIEF.md#milestones) list what is planned.
+Work in progress. Milestones 1 to 6 of 8 are done: old textures, levels and actors convert to the
+new formats, the engine runs converted levels, and the example game's first stage plays on Linux
+and in browsers. The level editor and the other tools are still to come; the
+[milestones](docs/BRIEF.md#milestones) list what is planned, and [metrics](docs/METRICS.md) show
+how large the new code is next to the old.
 
 ## Documentation
 

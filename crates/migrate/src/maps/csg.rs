@@ -5,7 +5,8 @@
 use legacy_formats::DecodeNotes;
 use legacy_formats::editable::{Brush, BrushKind, brush_flags};
 
-use super::geometry::{ON_PLANE, Plane, Solid, V3, add};
+use brush::csg::subtract;
+use brush::geometry::{Plane, Solid, V3, add};
 
 /// Which face of which simple brush a face comes from: its texture and
 /// properties.
@@ -58,43 +59,6 @@ pub(crate) fn solid_of(
         ));
     }
     solid
-}
-
-/// Whether two boxes overlap by more than the plane tolerance.
-fn boxes_overlap(a: ([f64; 3], [f64; 3]), b: ([f64; 3], [f64; 3])) -> bool {
-    (0..3).all(|i| a.0[i] < b.1[i] - ON_PLANE && b.0[i] < a.1[i] - ON_PLANE)
-}
-
-/// `piece` minus `cutter`: up to one convex piece per cutter plane. The
-/// faces the cut creates take the cutter's faces, so they show the
-/// cutter's textures, as the compiled sample levels do (FN-007).
-pub(crate) fn subtract(piece: &Solid<FaceRef>, cutter: &Solid<FaceRef>) -> Vec<Solid<FaceRef>> {
-    let (Some(a), Some(b)) = (piece.bounds(), cutter.bounds()) else {
-        return vec![piece.clone()];
-    };
-    if !boxes_overlap(a, b) {
-        return vec![piece.clone()];
-    }
-    let mut inside = piece.clone();
-    inside.faces.extend(cutter.faces.iter().copied());
-    if inside.trimmed().is_none() {
-        return vec![piece.clone()];
-    }
-    let mut out = Vec::new();
-    let mut remaining = piece.clone();
-    for &(plane, face) in &cutter.faces {
-        let mut outside = remaining.clone();
-        outside.faces.push((plane.flipped(), face));
-        if let Some(part) = outside.trimmed() {
-            out.push(part);
-        }
-        remaining.faces.push((plane, face));
-        match remaining.trimmed() {
-            Some(r) => remaining = r,
-            None => break,
-        }
-    }
-    out
 }
 
 /// Carries out the subtract and hollow brushes of a level, given its

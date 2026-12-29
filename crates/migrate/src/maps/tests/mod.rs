@@ -7,9 +7,11 @@ use legacy_formats::editable::{
 };
 use legacy_formats::motion::{KeyList, Motion, Path, TranslationInterpolation};
 
-use super::csg::{FaceRef, combine, subtract};
-use super::geometry::{Plane, Solid};
-use super::mapfile::{number, plane_points, quoted, texture_axes, to_map};
+use brush::csg::subtract;
+use brush::geometry::{Plane, Solid, cross, sub};
+
+use super::csg::{FaceRef, combine};
+use super::mapfile::{plane_points, texture_axes, to_map};
 use super::{library_stem, write_map};
 
 mod levels;
@@ -87,13 +89,7 @@ fn volume(solid: &Solid<FaceRef>) -> f64 {
 }
 
 #[test]
-fn numbers_names_and_quotes() {
-    assert_eq!(number(1.0), "1");
-    assert_eq!(number(-0.0000001), "0");
-    assert_eq!(number(671.999878), "671.999878");
-    assert_eq!(number(0.5), "0.5");
-    assert_eq!(quoted("a\"b"), ("\"a\\\"b\"".to_owned(), false));
-    assert_eq!(quoted("x\ny\\"), ("\"x y\"".to_owned(), true));
+fn names_and_axes() {
     assert_eq!(library_stem(".\\levels\\gedit.txl"), "gedit");
     assert_eq!(library_stem("plain"), "plain");
     assert_eq!(to_map([1.0, 2.0, 3.0]), [1.0, -3.0, 2.0]);
@@ -137,7 +133,7 @@ fn plane_points_face_outward_in_map_axes() {
     let plane = Plane::from_points(polygon[0], polygon[1], polygon[2]).unwrap();
     for order in [polygon.to_vec(), polygon.iter().rev().copied().collect()] {
         let [p1, p2, p3] = plane_points(&order, &plane).unwrap();
-        let n = super::geometry::cross(super::geometry::sub(p3, p1), super::geometry::sub(p2, p1));
+        let n = cross(sub(p3, p1), sub(p2, p1));
         assert!(
             n[2] > 0.0 && n[0].abs() < 1e-9 && n[1].abs() < 1e-9,
             "{n:?}"

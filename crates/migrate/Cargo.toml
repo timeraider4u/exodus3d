@@ -8,6 +8,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+brush = { path = "../brush" }
 clap.workspace = true
 gltf-json.workspace = true
 scene = { path = "../scene" }

@@ -135,8 +135,8 @@ fn a_whole_level_becomes_map_text() {
 fn a_whole_level_keeps_the_rest_in_its_side_file() {
     let (_, extras, _) = converted();
     let json: serde_json::Value = serde_json::from_str(&extras).unwrap();
-    assert_eq!(json["format"], super::super::extras::FORMAT);
-    assert_eq!(json["version"], super::super::extras::VERSION);
+    assert_eq!(json["format"], brush::extras::FORMAT);
+    assert_eq!(json["version"], brush::extras::VERSION);
     let brushes = json["brushes"].as_array().unwrap();
     assert_eq!(brushes.len(), 4);
     assert_eq!(brushes[0]["name"], "rock");

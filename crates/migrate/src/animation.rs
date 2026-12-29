@@ -6,8 +6,10 @@ use json::validation::Checked::Valid;
 use legacy_formats::DecodeNotes;
 use legacy_formats::motion::{KeyList, RotationInterpolation, TranslationInterpolation};
 
+use brush::motion::hermite_tangents;
+
 use crate::glb::Glb;
-use crate::math::{Vec3, conjugate, dot4, exp_q, log_q, mul_q, normalize4, slerp, sub};
+use crate::math::{Vec3, conjugate, dot4, exp_q, log_q, mul_q, normalize4, slerp};
 
 /// Frames per second for motions that glTF cannot express directly.
 const RESAMPLE_RATE: f32 = 30.0;
@@ -127,51 +129,6 @@ fn increasing<T: Copy>(times: &[f32], values: &[T], notes: &mut DecodeNotes) -> 
         ));
     }
     (t_out, v_out)
-}
-
-/// Tangents per second for spec 5.10's Hermite rule, in the form glTF's
-/// cubic spline wants. Spec 5.10 scales each tangent by the length of the
-/// segment it is used in; divided by that length, the in- and out-tangent
-/// of a key are the same: (Pᵢ₊₁ − Pᵢ₋₁) / (tᵢ₊₁ − tᵢ₋₁).
-fn hermite_tangents(times: &[f32], points: &[[f32; 3]], looped: bool) -> Vec<[f32; 3]> {
-    let n = points.len();
-    let mut out = vec![[0.0; 3]; n];
-    if n < 2 {
-        return out;
-    }
-    let last = n.saturating_sub(1);
-    let at = |i: usize| {
-        (
-            times.get(i).copied().unwrap_or_default(),
-            points.get(i).copied().unwrap_or_default(),
-        )
-    };
-    for (i, slot) in out.iter_mut().enumerate() {
-        let ends = i == 0 || i == last;
-        let (prev, next) = if ends && looped && n >= 3 {
-            // A closed loop: key n−2 comes before key 0 and key 1 after
-            // the last key (spec 5.10; see SPEC_QUESTIONS.md Q-001).
-            let period = at(last).0 - at(0).0;
-            let (tp, pp) = at(last.saturating_sub(1));
-            let (t1, p1) = at(1);
-            if i == 0 {
-                ((tp - period, pp), (t1, p1))
-            } else {
-                ((tp, pp), (t1 + period, p1))
-            }
-        } else if i == 0 {
-            (at(0), at(1))
-        } else if i == last {
-            (at(last.saturating_sub(1)), at(last))
-        } else {
-            (at(i.saturating_sub(1)), at(i.saturating_add(1)))
-        };
-        let span = next.0 - prev.0;
-        if span > 0.0 {
-            *slot = sub(next.1, prev.1).map(|c| c / span);
-        }
-    }
-    out
 }
 
 /// The value of a translation channel at time `t` (spec 5.10), clamped to

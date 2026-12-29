@@ -204,3 +204,4 @@ ecb107476bcc693113ed10094e1f0c60d5ea5e8dea4cec9b46e117f50f44f7ca  FORMAT_SPEC.md
   No format information was looked up.
 - Milestone 7 step 1, 2026-12-29: serde 1.0.230 (MIT or Apache-2.0) is
   added for the side file. No web search.
+- Milestone 7 step 2, 2026-12-29: no web search and no new dependency.

@@ -5,20 +5,15 @@ use std::collections::HashMap;
 use gltf_json as json;
 use json::validation::Checked::Valid;
 use legacy_formats::bsp::{Entity, Level};
+use scene::{
+    DEFAULT_LIGHT_VALUE as DEFAULT_LIGHT,
+    LIGHT_CANDELA_PER_SQUARE_METRE as CANDELA_PER_SQUARE_METRE,
+};
 use serde_json::json as value;
 
 use super::LevelWriter;
 use crate::glb::{empty_node, raw};
 use crate::math::Vec3;
-
-/// Candela per square metre of light range. Spec 4.17 says only that the
-/// "light" value is an intensity used by the compiler; the engine rebuilds
-/// lighting, so this only sets how bright the lights look in other tools.
-/// The original value is kept in the light's `extras`.
-const CANDELA_PER_SQUARE_METRE: f32 = 300.0;
-/// The "light" value used when a light entity has no valid one. Spec 7.2
-/// lists 150 as the editor's default; see `docs/SPEC_QUESTIONS.md` Q-005.
-const DEFAULT_LIGHT: f32 = 300.0;
 
 impl LevelWriter<'_> {
     /// Entity nodes and lights (spec 4.17). Returns the nodes and the

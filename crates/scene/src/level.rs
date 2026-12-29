@@ -6,6 +6,18 @@ use serde_json::Value as Json;
 use crate::entity::MODEL_CLASS;
 use crate::{Entities, EntityId, Scene};
 
+/// Candela per square metre of light range, for the lights of a level's
+/// "light" entities. `FORMAT_SPEC.md` 4.17 says only that the "light" value
+/// is an intensity used by the compiler; the engine rebuilds lighting, so
+/// this only sets how bright the lights look. The range is the "light"
+/// value in metres per unit; the original value stays in the light's
+/// `extras`.
+pub const LIGHT_CANDELA_PER_SQUARE_METRE: f32 = 300.0;
+
+/// The "light" value used when a light entity has no valid one. Spec 7.2
+/// lists 150 as the editor's default; see `docs/SPEC_QUESTIONS.md` Q-005.
+pub const DEFAULT_LIGHT_VALUE: f32 = 300.0;
+
 /// A level model by number: 0 is the static world, 1 and up are the moving
 /// models such as doors and lifts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]

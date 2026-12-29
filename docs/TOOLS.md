@@ -76,6 +76,7 @@ folder the files are loaded from; the `.glb` and `.wav` names are relative to it
 | `cargo run --release -p audio --example soundcheck -- <folder> [file.wav]` | Decodes every sound in a folder and plays one |
 | `cargo run --release -p runtime --example flythrough -- <folder> <level.glb>` | Flies through a level in a window |
 | `cargo run --release -p brush --example roundtrip -- <level.map>...` | Reads each `.map` with its side file and checks that writing them again changes nothing |
+| `cargo run --release -p brush --example build -- <level.map> <textures> <out.glb>` | Builds a `.map` (and its side file) into a level the engine plays, with a leak check; textures are read as `<textures>/<name>.png`, as `migrate textures` writes them |
 | `cargo run --release -p walk -- <folder> <level.glb> [actor.glb] [sound.wav]` | Walks through a level with collision, doors and lifts, an actor and a sound |
 
 ## The example game

@@ -29,39 +29,11 @@ fn translation_at_each_interpolation() {
 }
 
 #[test]
-fn hermite_tangents_match_the_spec_rule() {
-    // Evenly spaced keys: the tangent is the central difference.
-    let times = [0.0, 1.0, 2.0];
-    let points = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [4.0, 0.0, 0.0]];
-    let t = hermite_tangents(&times, &points, false);
-    assert_eq!(t[0], [1.0, 0.0, 0.0]);
-    assert_eq!(t[1], [2.0, 0.0, 0.0]);
-    assert_eq!(t[2], [3.0, 0.0, 0.0]);
-}
-
-#[test]
 fn squad_through_equal_keys_stays_put() {
     let q = [0.0, 0.0, 0.0, 1.0];
     let (t, v) = resample_squad(&[0.0, 1.0], &[q, q]);
     assert_eq!(t.len(), 31);
     assert!(v.iter().all(|r| (r[3] - 1.0).abs() < 1e-6));
-}
-
-#[test]
-fn looped_hermite_ends_use_the_keys_across_the_seam() {
-    // Spec 5.10, as read in SPEC_QUESTIONS.md Q-001: key n−2 comes
-    // before key 0, and key 1 after the last key.
-    let times = [0.0, 1.0, 2.0, 3.0];
-    let points = [[0.0; 3], [1.0, 0.0, 0.0], [3.0, 0.0, 0.0], [0.0; 3]];
-    let t = hermite_tangents(&times, &points, true);
-    // (P1 − P2) / (t1 − (t2 − 3)) = −2 / 2 at both ends.
-    assert_eq!(t[0], [-1.0, 0.0, 0.0]);
-    assert_eq!(t[3], [-1.0, 0.0, 0.0]);
-    assert_eq!(t[1], [1.5, 0.0, 0.0]);
-    // Too few keys for a loop: plain end differences.
-    let open = hermite_tangents(&times[..2], &points[..2], true);
-    assert_eq!(open, vec![[1.0, 0.0, 0.0]; 2]);
-    assert_eq!(hermite_tangents(&[0.0], &[[5.0; 3]], false), vec![[0.0; 3]]);
 }
 
 #[test]

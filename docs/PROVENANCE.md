@@ -129,6 +129,14 @@ ecb107476bcc693113ed10094e1f0c60d5ea5e8dea4cec9b46e117f50f44f7ca  FORMAT_SPEC.md
   by `render`'s snapshot example and walked through with `examples/walk`.
   The example game uses none of them: its level, model, textures and
   sounds are made by its own code (`examples/arena/ASSETS.md`).
+- From `docs/spec/EDITOR_WORKFLOWS.md`, for the milestone 7 plan
+  (2026-12-29): sections 1 (level editor), 2 (level previewer) and 6
+  (gaps) in full.
+- Sample files, for milestone 7 step 1: the two editable levels were
+  converted by `migrate maps` before and after the change, to show that
+  the output is unchanged byte for byte, and the converted files were read
+  and written again by the `brush` crate. The `.map` fuzzer started from
+  the two converted levels copied to the ignored corpus folder.
 - `docs/BRIEF.md`.
 
 ## Web use
@@ -189,3 +197,10 @@ ecb107476bcc693113ed10094e1f0c60d5ea5e8dea4cec9b46e117f50f44f7ca  FORMAT_SPEC.md
   the version in `Cargo.lock`, and Playwright 1.66.1 with its Chromium
   build, to test the browser build locally. `.github/workflows/pages.yml`
   uses GitHub's own Pages actions. No Genesis3D material was opened.
+- Milestone 7 planning, 2026-12-29: crates.io pages for the current
+  versions, licences and `wgpu`/`winit` requirements of egui, egui-wgpu,
+  egui-winit, eframe and egui_dock; the name lookups for `exodus3d` crates;
+  and wgpu's changelog (CHANGELOG.md on GitHub), to compare wgpu 30 and 31.
+  No format information was looked up.
+- Milestone 7 step 1, 2026-12-29: serde 1.0.230 (MIT or Apache-2.0) is
+  added for the side file. No web search.

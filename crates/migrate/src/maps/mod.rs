@@ -27,7 +27,6 @@
 mod csg;
 mod entities;
 mod extras;
-mod geometry;
 mod mapfile;
 #[cfg(test)]
 mod tests;
@@ -163,5 +162,5 @@ pub(crate) fn write_map(
     let written = layout.write(&simple, &mut names, notes);
     names.report(notes);
     let extras = extras::side_file(level, &simple, &written);
-    (written.text, extras)
+    (written.map.write(), extras)
 }

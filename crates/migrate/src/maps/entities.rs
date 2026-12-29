@@ -1,16 +1,15 @@
 //! Which entity each brush goes into, and the entities' keys.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt::Write as _;
+
+use brush::geometry::{Plane, V3};
+use brush::map::{MapBrush, MapEntity, MapFace, MapFile, clean_value, number, vector};
 
 use legacy_formats::DecodeNotes;
 use legacy_formats::editable::{Brush, BrushKind, EditableLevel, Entity, brush_flags};
 
 use super::csg::{FaceRef, Piece};
-use super::geometry::V3;
-use super::mapfile::{
-    FaceLine, map_axes, number, plane_points, quoted, to_map, usable_scale, vector,
-};
+use super::mapfile::{map_axes, plane_points, to_map, usable_scale};
 
 /// Brush flags that only matter in the editor or describe how the brush
 /// was built; they do not decide which entity a brush goes into.
@@ -78,9 +77,9 @@ pub(crate) struct WrittenBrush {
     pub(crate) fingerprint: u64,
 }
 
-/// The finished `.map` text and what the side file needs.
+/// The finished `.map` and what the side file needs.
 pub(crate) struct Written {
-    pub(crate) text: String,
+    pub(crate) map: MapFile,
     pub(crate) brushes: Vec<WrittenBrush>,
     /// Number of entities written; the level's own come last.
     pub(crate) entity_count: usize,
@@ -261,70 +260,40 @@ impl Layout {
     ) -> Written {
         // The first two lines tell TrenchBroom which game configuration and
         // format to open the map with (tools/trenchbroom).
-        let mut text = String::from(
-            "// Game: Exodus3D\n// Format: Valve\n// Converted from an editable level by exodus3d migrate.\n",
-        );
+        let header = [
+            " Game: Exodus3D",
+            " Format: Valve",
+            " Converted from an editable level by exodus3d migrate.",
+        ];
+        let mut map = MapFile {
+            header: header.map(str::to_owned).to_vec(),
+            entities: Vec::with_capacity(self.entities.len()),
+        };
         let mut brushes = Vec::new();
         let mut changed_values = 0usize;
         let mut zero_scales = 0usize;
         for (index, entity) in self.entities.iter().enumerate() {
-            let _ = writeln!(text, "// entity {index}\n{{");
+            let mut out = MapEntity::default();
             for (key, value) in &entity.pairs {
-                let (k, a) = quoted(key);
-                let (v, b) = quoted(value);
+                let (k, a) = clean_value(key);
+                let (v, b) = clean_value(value);
                 changed_values = changed_values.saturating_add(usize::from(a || b));
-                let _ = writeln!(text, "{k} {v}");
+                out.pairs.push((k, v));
             }
             for piece in &entity.pieces {
-                let mut block = String::new();
-                let mut faces = Vec::new();
-                for ((plane, face_ref), polygon) in
-                    piece.solid.faces.iter().zip(piece.solid.polygons())
-                {
-                    let Some(points) = plane_points(&polygon, plane) else {
-                        continue;
-                    };
-                    let Some(face) = simple.get(face_ref.brush).and_then(|(_, b)| match &b.kind {
-                        BrushKind::Faces(f) => f.get(face_ref.face),
-                        BrushKind::Group(_) => None,
-                    }) else {
-                        continue;
-                    };
-                    let tex = &face.texture;
-                    // The projection follows the source face's own
-                    // normal; a cut face uses the cutter face's, whose
-                    // projection is the same for either facing.
-                    let normal: V3 = source_normal(face).unwrap_or(plane.normal);
-                    let (u, v) = map_axes(normal, f64::from(tex.rotate));
-                    let mut scale = tex.scale.map(f64::from);
-                    if !scale.iter().all(|&s| usable_scale(s)) {
-                        zero_scales = zero_scales.saturating_add(1);
-                        scale = scale.map(|s| if usable_scale(s) { s } else { 1.0 });
-                    }
-                    FaceLine {
-                        points,
-                        texture: &names.get(&tex.name),
-                        u,
-                        v,
-                        shift: tex.shift.map(f64::from),
-                        rotate: f64::from(tex.rotate),
-                        scale,
-                    }
-                    .write(&mut block);
-                    faces.push(*face_ref);
-                }
+                let (brush, faces) = map_brush(piece, simple, names, &mut zero_scales);
                 if faces.len() < 4 {
                     continue;
                 }
-                let _ = write!(text, "// brush {}\n{{\n{block}}}\n", brushes.len());
                 brushes.push(WrittenBrush {
                     entity: index,
                     source: piece.source,
                     faces,
-                    fingerprint: fingerprint(&block),
+                    fingerprint: brush.fingerprint(),
                 });
+                out.brushes.push(brush);
             }
-            text.push_str("}\n");
+            map.entities.push(out);
         }
         if changed_values > 0 {
             notes.warnings.push(format!(
@@ -337,23 +306,63 @@ impl Layout {
             ));
         }
         Written {
-            text,
+            map,
             brushes,
             entity_count: self.entities.len(),
         }
     }
 }
 
+/// A piece as a `.map` brush, with the source of each face written.
+/// Faces without a plane or a source face are left out; `zero_scales`
+/// counts faces whose texture scale 0 is written as 1.
+fn map_brush(
+    piece: &Piece,
+    simple: &[(Vec<&Brush>, &Brush)],
+    names: &mut TextureNames,
+    zero_scales: &mut usize,
+) -> (MapBrush, Vec<FaceRef>) {
+    let mut brush = MapBrush::default();
+    let mut faces = Vec::new();
+    for ((plane, face_ref), polygon) in piece.solid.faces.iter().zip(piece.solid.polygons()) {
+        let Some(points) = plane_points(&polygon, plane) else {
+            continue;
+        };
+        let Some(face) = simple.get(face_ref.brush).and_then(|(_, b)| match &b.kind {
+            BrushKind::Faces(f) => f.get(face_ref.face),
+            BrushKind::Group(_) => None,
+        }) else {
+            continue;
+        };
+        let tex = &face.texture;
+        // The projection follows the source face's own normal; a cut face
+        // uses the cutter face's, whose projection is the same for either
+        // facing.
+        let normal: V3 = source_normal(face).unwrap_or(plane.normal);
+        let (u, v) = map_axes(normal, f64::from(tex.rotate));
+        let mut scale = tex.scale.map(f64::from);
+        if !scale.iter().all(|&s| usable_scale(s)) {
+            *zero_scales = zero_scales.saturating_add(1);
+            scale = scale.map(|s| if usable_scale(s) { s } else { 1.0 });
+        }
+        brush.faces.push(MapFace {
+            points,
+            // Texture names have been through `safe_name`, so they hold no
+            // spaces or quotes.
+            texture: names.get(&tex.name),
+            u,
+            v,
+            shift: tex.shift.map(f64::from),
+            rotate: f64::from(tex.rotate),
+            scale,
+        });
+        faces.push(*face_ref);
+    }
+    (brush, faces)
+}
+
 /// The normal of a face as the old editor computes it (spec 6.6a).
 fn source_normal(face: &legacy_formats::editable::Face) -> Option<V3> {
     let p = |i: usize| face.points.get(i).map(|p| p.map(f64::from));
-    super::geometry::Plane::from_points(p(0)?, p(1)?, p(2)?).map(|plane| plane.normal)
-}
-
-/// FNV-1a, 64 bits: stable across versions and platforms.
-pub(crate) fn fingerprint(text: &str) -> u64 {
-    const OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
-    const PRIME: u64 = 0x0000_0100_0000_01b3;
-    text.bytes()
-        .fold(OFFSET_BASIS, |h, b| (h ^ u64::from(b)).wrapping_mul(PRIME))
+    Plane::from_points(p(0)?, p(1)?, p(2)?).map(|plane| plane.normal)
 }

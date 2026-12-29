@@ -255,6 +255,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "brush"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "bumpalo"
 version = "3.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1192,6 +1200,7 @@ dependencies = [
 name = "migrate"
 version = "0.1.0"
 dependencies = [
+ "brush",
  "clap",
  "gltf-json",
  "legacy-formats",

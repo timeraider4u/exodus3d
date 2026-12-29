@@ -84,4 +84,10 @@ mod tests {
         assert_eq!(open, vec![[1.0, 0.0, 0.0]; 2]);
         assert_eq!(hermite_tangents(&[0.0], &[[5.0; 3]], false), vec![[0.0; 3]]);
     }
+
+    #[test]
+    fn keys_at_the_same_time_have_no_tangent() {
+        let t = hermite_tangents(&[1.0, 1.0], &[[0.0; 3], [5.0, 0.0, 0.0]], false);
+        assert_eq!(t, vec![[0.0; 3]; 2]);
+    }
 }

@@ -283,3 +283,53 @@ pub(crate) fn sealing_solids(input: &Input<'_>) -> Vec<Solid<FaceKey>> {
         .map(|p| p.solid)
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const KEY: FaceKey = FaceKey { brush: 0, face: 0 };
+
+    /// The box from 0 to 10 on every axis.
+    fn cube() -> Solid<FaceKey> {
+        let mut faces = Vec::new();
+        for axis in 0..3 {
+            let mut normal = [0.0; 3];
+            normal[axis] = 1.0;
+            let plane = Plane {
+                normal,
+                distance: 10.0,
+            };
+            faces.push((plane, KEY));
+            faces.push((
+                Plane {
+                    normal,
+                    distance: 0.0,
+                }
+                .flipped(),
+                KEY,
+            ));
+        }
+        Solid { faces }
+    }
+
+    /// The plane z = 5, facing up.
+    const ACROSS: Plane = Plane {
+        normal: [0.0, 0.0, 1.0],
+        distance: 5.0,
+    };
+
+    #[test]
+    fn a_sliver_poking_out_of_a_solid_is_inside() {
+        let polygon = vec![[2.0, 2.0, 5.0], [10.002, 5.0, 5.0], [2.0, 8.0, 5.0]];
+        assert!(outside(polygon, &ACROSS, &cube(), false).is_empty());
+    }
+
+    #[test]
+    fn a_sliver_poking_into_a_solid_is_outside() {
+        let polygon = vec![[18.0, 2.0, 5.0], [18.0, 8.0, 5.0], [9.998, 5.0, 5.0]];
+        let out = outside(polygon, &ACROSS, &cube(), false);
+        assert_eq!(out.len(), 1);
+        assert!(out[0].iter().all(|p| p[0] >= 10.0 - ON_PLANE));
+    }
+}

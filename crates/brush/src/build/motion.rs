@@ -284,4 +284,30 @@ mod tests {
         assert!(track.values[2].dot(track.values[1]) > 0.0);
         assert!(warnings.iter().any(|w| w.contains("squad")));
     }
+
+    #[test]
+    fn short_keys_and_unknown_models_make_no_animation() {
+        // Every key is short, so neither track has keys; the rotation is
+        // linear, so nothing is said about squad.
+        let lift = model(
+            Some(keys(HERMITE, vec![vec![0.0, 1.0]])),
+            Some(keys(0, vec![vec![0.0, 1.0, 0.0]])),
+        );
+        // A path with neither track adds nothing either.
+        let mut lift = lift;
+        let motion = lift.motion.as_mut().expect("a motion");
+        motion.paths.push(Path {
+            rotation: None,
+            translation: None,
+        });
+        let mut stranger = lift.clone();
+        stranger.name = "nobody".to_owned();
+        let mut scene = Scene::default();
+        let mut warnings = Vec::new();
+        let nodes = BTreeMap::from([("lift".to_owned(), (0, 2, [0.0; 3]))]);
+        animations(&mut scene, &[lift, stranger], &nodes, 0.01, &mut warnings);
+        assert!(scene.animations.is_empty());
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert!(warnings[0].starts_with("2 motion keys"));
+    }
 }

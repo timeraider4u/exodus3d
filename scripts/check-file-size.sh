@@ -5,8 +5,9 @@
 # whole file. Split a file that grows past the limit into smaller modules
 # where that keeps related code together.
 #
-# Not checked: Cargo.lock files (generated) and docs/spec/ (session 1's
-# hand-off documents, kept as delivered).
+# Not checked: Cargo.lock files (generated), docs/spec/ (session 1's
+# hand-off documents, kept as delivered) and docs/PROVENANCE.md (the
+# clean-room record, which only grows and stays one file).
 #
 # A file that must stay longer goes into scripts/file-size-allowlist.txt,
 # one path per line followed by "# " and the reason. Entries for files that
@@ -48,7 +49,7 @@ while IFS= read -r -d '' file; do
     elif [[ -n "${allowed[$file]:-}" ]]; then
         echo "note: $file has $lines lines now; remove it from $ALLOWLIST"
     fi
-done < <(git ls-files -z -- . ':(exclude,glob)**/Cargo.lock' ':(exclude)docs/spec/')
+done < <(git ls-files -z -- . ':(exclude,glob)**/Cargo.lock' ':(exclude)docs/spec/' ':(exclude)docs/PROVENANCE.md')
 
 for path in "${!allowed[@]}"; do
     [[ -f "$path" ]] || echo "note: $path in $ALLOWLIST does not exist; remove it"

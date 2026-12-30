@@ -33,7 +33,8 @@ How to build and run the checks is in [BUILDING.md](BUILDING.md).
   in [FORMAT_NOTES.md](FORMAT_NOTES.md). See [PROVENANCE.md](PROVENANCE.md).
 - A file has at most 400 lines in all, comments, blank lines and tests included, so that GitHub
   shows it whole in a pull request. `scripts/check-file-size.sh` (part of `scripts/ci.sh`) fails
-  on longer files. Cargo.lock files and the hand-off documents in `docs/spec/` are not checked. A
+  on longer files. Cargo.lock files, the hand-off documents in `docs/spec/` and the clean-room
+  record `docs/PROVENANCE.md` are not checked. A
   file that must stay longer goes into `scripts/file-size-allowlist.txt` with its reason.
 - A function has at most 80 lines and 7 arguments (clippy's `too_many_lines` and
   `too_many_arguments`, set in `clippy.toml`). Group related arguments into a struct.

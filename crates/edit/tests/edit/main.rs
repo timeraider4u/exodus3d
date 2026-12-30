@@ -4,6 +4,7 @@
 mod animate;
 mod change;
 mod common;
+mod definitions;
 mod entities;
 mod faces;
 mod files;

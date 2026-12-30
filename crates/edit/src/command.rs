@@ -344,7 +344,8 @@ impl Command {
         }
     }
 
-    /// Whether the command may run while a model's key is recorded.
+    /// Whether the command may run while a model's key is recorded. This
+    /// is the one check: the commands themselves do not repeat it.
     pub(crate) fn while_recording(&self) -> bool {
         matches!(
             self,

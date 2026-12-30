@@ -6,12 +6,12 @@ use std::sync::Arc;
 
 use brush::extras::brush_flags;
 use brush::geometry::V3;
+use brush::map::keys::{MODEL_CLASS, NAME_KEY, WORLD_CLASS};
 use brush::shapes::cuboid;
 use glam::DMat3;
 use serde::{Deserialize, Serialize};
 
 use crate::change::Targets;
-use brush::map::keys::{MODEL_CLASS, NAME_KEY, WORLD_CLASS};
 
 use crate::content::{Brush, BrushId, EntityId, MIN_HULL_SIZE};
 use crate::document::{Document, EditError};
@@ -52,19 +52,10 @@ impl Document {
         self.select(&[id], &[], How::Replace)
     }
 
-    /// The selected brushes and entities, each changeable; not while a key
-    /// is recorded.
-    fn selected_targets(&self) -> Result<Targets, EditError> {
-        if self.recording.is_some() {
-            return Err(EditError::Recording);
-        }
-        self.targets()
-    }
-
     /// Deletes the selection. Brush entities, other than the world and
     /// models, that this leaves without brushes go too.
     pub(crate) fn delete(&mut self) -> Result<(), EditError> {
-        let t = self.selected_targets()?;
+        let t = self.targets()?;
         let content = self.content_mut();
         let mut emptied = Vec::new();
         for entity in &mut content.entities {
@@ -87,7 +78,7 @@ impl Document {
     /// Copies the selection in place, each brush into its own entity just
     /// after it, selects the copies and moves them by `offset` (1.5).
     pub(crate) fn duplicate(&mut self, offset: V3) -> Result<(), EditError> {
-        let t = self.selected_targets()?;
+        let t = self.targets()?;
         let mut new_brushes = Vec::new();
         let mut new_entities = Vec::new();
         for i in 0..self.content.entities.len() {
@@ -129,7 +120,7 @@ impl Document {
     /// Puts the selected brushes last in their entities, in their order:
     /// a cut brush only cuts the brushes before it (1.4, spec 6.6).
     pub(crate) fn make_newest(&mut self) -> Result<(), EditError> {
-        let t = self.selected_targets()?;
+        let t = self.targets()?;
         if t.brushes.is_empty() {
             return Err(EditError::NothingSelected);
         }
@@ -145,11 +136,18 @@ impl Document {
         Ok(())
     }
 
-    /// Sets the selected brushes' name, flags or wall thickness.
+    /// Sets the selected brushes' name, flags or wall thickness. A locked
+    /// brush takes them too, so that its lock can be cleared; a locked
+    /// group or model still refuses.
     pub(crate) fn set_brush_attributes(&mut self, change: BrushChange) -> Result<(), EditError> {
-        let t = self.selected_targets()?;
-        if t.brushes.is_empty() {
+        let brushes: Vec<BrushId> = self.selection.brushes.iter().copied().collect();
+        if brushes.is_empty() {
             return Err(EditError::NothingSelected);
+        }
+        for id in &brushes {
+            self.content
+                .brush(*id)
+                .map_or(Ok(()), |b| self.holder_changeable(b))?;
         }
         if let Some(flags) = change.flags
             && (flags & brush_flags::TYPES).count_ones() != 1
@@ -164,7 +162,7 @@ impl Document {
             ));
         }
         let content = self.content_mut();
-        for id in &t.brushes {
+        for id in &brushes {
             let Some(brush) = content.brush_mut(*id) else {
                 continue;
             };
@@ -186,9 +184,6 @@ impl Document {
     /// Scales the whole level about the map's origin by `factor` (1.5):
     /// brushes, entities, model origins and model motions.
     pub(crate) fn scale_world(&mut self, factor: f64) -> Result<(), EditError> {
-        if self.recording.is_some() {
-            return Err(EditError::Recording);
-        }
         if !(factor > 0.0 && factor.is_finite()) {
             return Err(EditError::Invalid(
                 "the factor must be a number above 0".to_owned(),

@@ -48,6 +48,12 @@ impl Document {
         if brush.flags & brush_flags::LOCKED != 0 {
             return Err(EditError::Locked(format!("brush {:?}", brush.name)));
         }
+        self.holder_changeable(brush)
+    }
+
+    /// Checks that a brush's group and model are not locked. Its own lock
+    /// is left out: the brush attributes clear it.
+    pub(crate) fn holder_changeable(&self, brush: &Brush) -> Result<(), EditError> {
         self.group_changeable(brush.group)?;
         match self.content.model_of(brush.id) {
             Some(m) if m.locked => Err(EditError::Locked(format!("model {:?}", m.name))),

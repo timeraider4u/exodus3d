@@ -171,9 +171,6 @@ impl Document {
     /// adjustment every face of the selected brushes. Each brush must be
     /// changeable.
     fn texture_targets(&self) -> Result<Vec<FaceRef>, EditError> {
-        if self.recording.is_some() {
-            return Err(EditError::Recording);
-        }
         let faces: Vec<FaceRef> = match self.settings.adjustment {
             Adjustment::Faces => self.selection.faces.iter().copied().collect(),
             Adjustment::Brushes => self

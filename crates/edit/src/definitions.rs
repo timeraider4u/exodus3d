@@ -226,6 +226,42 @@ impl Default for Definitions {
     }
 }
 
+/// Checks names and content bits: every class and field has a name, no
+/// two classes and no two fields of a class share one, and each content
+/// is one of the user bits.
+fn check(file: &File) -> Result<(), String> {
+    let user = brush::extras::brush_flags::USER;
+    if let Some(c) = file
+        .contents
+        .iter()
+        .find(|c| c.bit & !user != 0 || c.bit == 0)
+    {
+        return Err(format!(
+            "content {:?} is not one of the user bits 16-31",
+            c.name
+        ));
+    }
+    for (i, class) in file.classes.iter().enumerate() {
+        if class.name.trim().is_empty() {
+            return Err("a class has no name".to_owned());
+        }
+        if file.classes[..i].iter().any(|c| c.name == class.name) {
+            return Err(format!("class {:?} is defined twice", class.name));
+        }
+        for (j, field) in class.fields.iter().enumerate() {
+            if field.name.trim().is_empty()
+                || class.fields[..j].iter().any(|f| f.name == field.name)
+            {
+                return Err(format!(
+                    "class {:?} has a field with no name or one named twice",
+                    class.name
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 impl Definitions {
     /// Reads a definitions file; the built-in classes it does not define
     /// are added after its own.
@@ -237,17 +273,7 @@ impl Definitions {
         if file.format != FORMAT || file.version != VERSION {
             return Err(DefinitionsError::Format(file.format, file.version));
         }
-        let user = brush::extras::brush_flags::USER;
-        if let Some(c) = file
-            .contents
-            .iter()
-            .find(|c| c.bit & !user != 0 || c.bit == 0)
-        {
-            return Err(DefinitionsError::Invalid(format!(
-                "content {:?} is not one of the user bits 16-31",
-                c.name
-            )));
-        }
+        check(&file).map_err(DefinitionsError::Invalid)?;
         let mut classes = file.classes;
         for class in built_in() {
             if !classes.iter().any(|c| c.name == class.name) {

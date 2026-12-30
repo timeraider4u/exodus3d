@@ -193,3 +193,47 @@ fn keys_are_shown_and_deleted_but_not_the_first() {
     assert_eq!((key_times(model), model.current_key_time), (vec![0.0], 0.0));
     refused(&mut doc, at(3.0, false));
 }
+
+#[test]
+fn a_key_between_two_starts_from_the_earlier_place() {
+    let mut doc = lift_with_key();
+    let lift = |doc: &Document| {
+        let id = doc.content().model("lift").unwrap().id;
+        bounds(doc, doc.content().model_brushes(id)[0])
+    };
+    // At key 0 the lift is down; a key at 1.5 s halfway up goes between.
+    let show = |time| Command::ShowKey {
+        name: "lift".to_owned(),
+        time,
+    };
+    ok(&mut doc, show(0.0));
+    ok(&mut doc, animate("lift"));
+    assert_eq!(lift(&doc).0[2], 0.0);
+    ok(
+        &mut doc,
+        Command::Move {
+            delta: [0.0, 0.0, 32.0],
+        },
+    );
+    ok(&mut doc, stop(1.5, false));
+    let times: Vec<f64> = keys(&doc, 0).iter().map(|k| k[0]).collect();
+    assert_eq!(times, [0.0, 1.5, 3.0]);
+    ok(&mut doc, animate("lift"));
+    assert_eq!(lift(&doc).0[2], 32.0, "shown at its new key");
+    ok(&mut doc, Command::CancelAnimating);
+    // Deleting a key other than the shown one keeps the shown time.
+    let delete = Command::DeleteKey {
+        name: "lift".to_owned(),
+        time: 3.0,
+    };
+    ok(&mut doc, delete);
+    assert_eq!(doc.content().model("lift").unwrap().current_key_time, 1.5);
+}
+
+#[test]
+fn a_model_without_brushes_cannot_be_animated() {
+    let (mut doc, _) = lift();
+    ok(&mut doc, Command::Delete);
+    let e = refused(&mut doc, animate("lift"));
+    assert!(matches!(e, EditError::Invalid(_)), "{e:?}");
+}

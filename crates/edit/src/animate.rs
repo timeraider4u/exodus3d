@@ -38,17 +38,18 @@ pub(crate) fn first_motion() -> Motion {
         bone_names: Some(vec![PATH_NAME.to_owned()]),
         events: Vec::new(),
         paths: vec![Path {
-            rotation: Some(Keys {
-                interpolation: SLERP,
-                looped: false,
-                keys: vec![vec![0.0, 1.0, 0.0, 0.0, 0.0]],
-            }),
-            translation: Some(Keys {
-                interpolation: HERMITE,
-                looped: false,
-                keys: vec![vec![0.0, 0.0, 0.0, 0.0]],
-            }),
+            rotation: Some(keys(SLERP, vec![vec![0.0, 1.0, 0.0, 0.0, 0.0]])),
+            translation: Some(keys(HERMITE, vec![vec![0.0, 0.0, 0.0, 0.0]])),
         }],
+    }
+}
+
+/// A path's keys of one kind, not looped.
+fn keys(interpolation: u32, keys: Vec<Vec<f64>>) -> Keys {
+    Keys {
+        interpolation,
+        looped: false,
+        keys,
     }
 }
 
@@ -261,17 +262,11 @@ impl Document {
         let path = self.motion_mut(&rec.model)?.paths.first_mut();
         let path =
             path.ok_or_else(|| EditError::Invalid("the model's motion has no path".to_owned()))?;
-        let rotation = path.rotation.get_or_insert_with(|| Keys {
-            interpolation: SLERP,
-            looped: false,
-            keys: Vec::new(),
-        });
+        let rotation = path.rotation.get_or_insert_with(|| keys(SLERP, Vec::new()));
         put(&mut rotation.keys, vec![time, q.w, q.x, q.y, q.z]);
-        let translation = path.translation.get_or_insert_with(|| Keys {
-            interpolation: HERMITE,
-            looped: false,
-            keys: Vec::new(),
-        });
+        let translation = path
+            .translation
+            .get_or_insert_with(|| keys(HERMITE, Vec::new()));
         put(
             &mut translation.keys,
             vec![time, offset[0], offset[1], offset[2]],

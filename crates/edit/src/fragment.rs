@@ -68,9 +68,6 @@ impl Document {
     /// the current group, and selects them. Its world brushes join the
     /// world; models and entities whose names are taken get new ones.
     pub(crate) fn import(&mut self, level: Level, offset: V3) -> Result<Outcome, EditError> {
-        if self.recording.is_some() {
-            return Err(EditError::Recording);
-        }
         if !offset.iter().all(|x| x.is_finite()) {
             return Err(EditError::Invalid(
                 "the offset must be three numbers".to_owned(),

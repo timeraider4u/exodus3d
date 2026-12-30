@@ -213,9 +213,6 @@ impl Document {
     /// Scales the selection so that its box becomes `min`–`max`. Sides
     /// that moved snap to the grid; locked axes keep their size.
     pub(crate) fn scale_to(&mut self, min: V3, max: V3) -> Result<(), EditError> {
-        if self.recording.is_some() {
-            return Err(EditError::Recording);
-        }
         let t = self.targets()?;
         let (lo, hi) = self.bounds_of(&t).ok_or(EditError::NothingSelected)?;
         let grid = &self.settings.grid;
@@ -255,9 +252,6 @@ impl Document {
     /// their distance up `along` from the box's lower side, divided by the
     /// box's size along `along`. A locked `axis` does not change.
     pub(crate) fn shear(&mut self, axis: Axis, along: Axis, amount: f64) -> Result<(), EditError> {
-        if self.recording.is_some() {
-            return Err(EditError::Recording);
-        }
         if axis == along || !amount.is_finite() {
             return Err(EditError::Invalid(
                 "a shear needs two different axes and a number".to_owned(),

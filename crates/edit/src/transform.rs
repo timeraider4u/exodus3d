@@ -158,3 +158,27 @@ pub(crate) fn cleaned(m: DMat3) -> DMat3 {
     };
     DMat3::from_cols_array(&m.to_cols_array().map(fix))
 }
+
+#[cfg(test)]
+mod tests {
+    use brush::shapes::cuboid;
+    use glam::{DMat3, DVec3};
+
+    use super::{Affine, transform_brush};
+    use crate::content::{Brush, BrushId};
+
+    /// No command mirrors yet, but a mirror must keep the faces pointing
+    /// out: the brush stays solid, mirrored across the plane x = 0.
+    #[test]
+    fn a_mirror_keeps_the_brush_solid() {
+        let map = cuboid([8.0, 0.0, 0.0], [24.0, 16.0, 16.0], "stone", 1.0).unwrap();
+        let mut brush = Brush::new(BrushId(1), map, 0, 1.0);
+        let mirror = Affine::about(DMat3::from_diagonal(DVec3::new(-1.0, 1.0, 1.0)), [0.0; 3]);
+        transform_brush(&mut brush, &mirror);
+        assert!(brush.solid().is_some());
+        assert_eq!(
+            brush.bounds(),
+            Some(([-24.0, 0.0, 0.0], [-8.0, 16.0, 16.0]))
+        );
+    }
+}

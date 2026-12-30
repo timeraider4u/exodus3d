@@ -1,5 +1,7 @@
 # Notes for Claude
 
+@AGENTS.md
+
 Follow the rules in `docs/CONTRIBUTING.md`. The rule below is also
 there; it is repeated here because no tool checks it.
 

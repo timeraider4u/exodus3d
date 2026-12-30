@@ -43,6 +43,11 @@ How to build and run the checks is in [BUILDING.md](BUILDING.md).
   and `0.5` in arithmetic, array lengths such as `[f32; 3]`, three corners per triangle, four
   bytes per RGBA pixel, a field of a `Default` impl whose name says what it is, and data in tests
   and in the test writers (`legacy-formats/src/writers`). Clippy cannot check this, so reviews do.
+- Code that needs a window is tested in a real one. The runtime's window test opens a window and
+  drives it with `xdotool`; without an X display or `xdotool` it is skipped. To run it without a
+  desktop, install `xvfb` and `xdotool`, then
+  `xvfb-run -a -s "-screen 0 640x480x24" cargo test -p runtime --test window`. Both CI jobs run
+  their tests that way and set `RUNTIME_TESTS_REQUIRE_WINDOW`, so that it cannot be skipped there.
 
 ## Claude Code
 

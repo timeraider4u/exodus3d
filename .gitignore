@@ -2,8 +2,7 @@
 /target/
 **/*.rs.bk
 
-# Local-only documents: the full brief and the working plan stay out of the
-# repository (the plan is kept outside it).
+# Local-only documents stay out of the repository.
 *.local.md
 /docs/PLAN.md
 

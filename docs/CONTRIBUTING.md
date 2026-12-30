@@ -46,4 +46,4 @@ How to build and run the checks is in [BUILDING.md](BUILDING.md).
 
 Claude Code sessions in this repository run `scripts/claude-post-edit.sh` after each file edit
 (`.claude/settings.json`): it formats Rust files and reports files over 400 lines straight away.
-[`CLAUDE.md`](../CLAUDE.md) holds the notes for Claude.
+[`AGENTS.md`](../AGENTS.md) holds the notes for coding agents; [`CLAUDE.md`](../CLAUDE.md) imports it.

@@ -23,6 +23,8 @@ How to build and run the checks is in [BUILDING.md](BUILDING.md).
 
 - Engine crates never open files: they load everything through `assets`.
 - Only `migrate` may depend on `legacy-formats`. The engine never reads old formats.
+- The engine crates (`assets`, `scene`, `render`, `physics`, `audio`, `runtime` and `brush`) also
+  build for browsers (`wasm32-unknown-unknown`); `scripts/ci.sh` checks this.
 - `unsafe` code is not allowed.
 - Old game files are untrusted input. Parsers check every length and offset and never panic.
 - Original game files are never committed. Tests use small files the project generates itself.
@@ -32,7 +34,7 @@ How to build and run the checks is in [BUILDING.md](BUILDING.md).
 - A file has at most 400 lines in all, comments, blank lines and tests included, so that GitHub
   shows it whole in a pull request. `scripts/check-file-size.sh` (part of `scripts/ci.sh`) fails
   on longer files. Cargo.lock files and the hand-off documents in `docs/spec/` are not checked. A
-  file that must stay longer goes into `scripts/file-size-allowlist.txt` with its reason.
+  file the limit does not apply to goes into `scripts/file-size-allowlist.txt` with its reason.
 - A function has at most 80 lines and 7 arguments (clippy's `too_many_lines` and
   `too_many_arguments`, set in `clippy.toml`). Group related arguments into a struct.
 - No magic numbers: a number gets a named `const` with a doc comment when it is used in more than

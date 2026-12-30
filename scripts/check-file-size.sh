@@ -8,9 +8,10 @@
 # Not checked: Cargo.lock files (generated) and docs/spec/ (session 1's
 # hand-off documents, kept as delivered).
 #
-# A file that must stay longer goes into scripts/file-size-allowlist.txt,
-# one path per line followed by "# " and the reason. Entries for files that
-# are back within the limit are reported, so that they get removed.
+# A file the limit does not apply to goes into scripts/file-size-allowlist.txt,
+# one path per line followed by "# " and the reason. It may be shorter than
+# the limit too. Entries for files that no longer exist are reported, so
+# that they get removed.
 #   scripts/check-file-size.sh [limit]
 set -euo pipefail
 
@@ -45,8 +46,6 @@ while IFS= read -r -d '' file; do
             echo "error: $file has $lines lines (at most $LIMIT); split it or list it in $ALLOWLIST" >&2
             over=$((over + 1))
         fi
-    elif [[ -n "${allowed[$file]:-}" ]]; then
-        echo "note: $file has $lines lines now; remove it from $ALLOWLIST"
     fi
 done < <(git ls-files -z -- . ':(exclude,glob)**/Cargo.lock' ':(exclude)docs/spec/')
 

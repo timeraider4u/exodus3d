@@ -2,12 +2,11 @@
 /target/
 **/*.rs.bk
 
-# Local-only documents: the full brief and the working plan stay out of the
-# repository (the plan is kept outside it).
+# Local-only documents stay out of the repository.
 *.local.md
 /docs/PLAN.md
 
-# Original game files are never checked in (see docs/BRIEF.md). Tests use
+# Original game files are never checked in (see docs/PROVENANCE.md). Tests use
 # small files that the project generates itself.
 samples/
 gtest-handoff/

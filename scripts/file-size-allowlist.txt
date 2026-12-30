@@ -1,3 +1,8 @@
-# Files allowed to have more than 400 lines (scripts/check-file-size.sh).
-# One path per line, then "# " and the reason. Keep this list short: split a
-# file instead where that keeps related code together.
+# Files the 400-line limit does not apply to (scripts/check-file-size.sh),
+# whatever their length now. One path per line, then "# " and the reason.
+# Keep this list short: split a file instead where that keeps related code
+# together.
+docs/CONTRIBUTING.md # the project's rules, read as one page
+docs/FORMAT_NOTES.md # format findings, numbered and cited from the code; it only grows
+docs/METRICS.md # the size figures, read as one report
+docs/PROVENANCE.md # the clean-room record; it only grows and stays one file

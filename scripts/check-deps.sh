@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Only `migrate` may depend on `legacy-formats` (docs/BRIEF.md, Architecture).
+# Only `migrate` may depend on `legacy-formats` (docs/CONTRIBUTING.md, Rules).
 # Fails if any other workspace crate depends on it, directly or not.
 set -euo pipefail
 

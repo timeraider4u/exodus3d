@@ -9,7 +9,7 @@ set -euo pipefail
 export PATH="$HOME/.cargo/bin:$PATH"
 cd "$(dirname "$0")/.."
 
-# Crates that must also build for browsers (docs/BRIEF.md, Web browser support).
+# Crates that must also build for browsers (docs/CONTRIBUTING.md, Rules).
 # Each is checked as soon as it exists.
 WASM_CRATES=(assets scene render physics audio runtime brush)
 

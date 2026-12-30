@@ -13,8 +13,7 @@ use crate::wav::{self, WavError};
 /// A decoded sound, held in memory. Cloning it is cheap: clones share the
 /// samples.
 ///
-/// Sounds are always decoded whole, because browsers cannot stream them
-/// (`docs/BRIEF.md`, Web browser support).
+/// Sounds are always decoded whole, because browsers cannot stream them.
 #[derive(Clone)]
 pub struct Sound {
     pub(crate) data: StaticSoundData,

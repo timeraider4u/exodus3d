@@ -11,7 +11,7 @@ use brush::csg::subtract;
 use brush::geometry::{Plane, Solid, cross, sub};
 
 use super::csg::{FaceRef, combine};
-use super::mapfile::{plane_points, texture_axes, to_map};
+use super::mapfile::{plane_points, to_map};
 use super::{library_stem, write_map};
 
 mod levels;
@@ -93,32 +93,6 @@ fn names_and_axes() {
     assert_eq!(library_stem(".\\levels\\gedit.txl"), "gedit");
     assert_eq!(library_stem("plain"), "plain");
     assert_eq!(to_map([1.0, 2.0, 3.0]), [1.0, -3.0, 2.0]);
-}
-
-#[test]
-fn texture_axes_follow_spec_6_6a() {
-    // Rotation 0: the table's axes with c = 1, s = 0.
-    assert_eq!(
-        texture_axes([1.0, 0.0, 0.0], 0.0),
-        ([0.0, -0.0, 1.0], [0.0, -1.0, -0.0])
-    );
-    assert_eq!(
-        texture_axes([0.0, -1.0, 0.0], 0.0),
-        ([1.0, 0.0, -0.0], [0.0, 0.0, 1.0])
-    );
-    assert_eq!(
-        texture_axes([0.0, 0.0, 1.0], 0.0),
-        ([1.0, -0.0, 0.0], [-0.0, -1.0, 0.0])
-    );
-    // Ties: |ny| = |nz| > |nx| picks Y; |nx| = |nz| picks X.
-    let (u, _) = texture_axes([0.0, 0.7, 0.7], 0.0);
-    assert_eq!(u, [1.0, 0.0, -0.0]);
-    let (u, _) = texture_axes([0.7, 0.0, 0.7], 0.0);
-    assert_eq!(u, [0.0, -0.0, 1.0]);
-    // 90 degrees on the Z axis: c = 0, s = −1.
-    let (u, v) = texture_axes([0.0, 0.0, -1.0], 90.0);
-    assert!((u[1] + 1.0).abs() < 1e-12 && u[0].abs() < 1e-12);
-    assert!((v[0] + 1.0).abs() < 1e-12);
 }
 
 #[test]

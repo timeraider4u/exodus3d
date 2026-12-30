@@ -11,34 +11,25 @@ use scene::{
 use serde_json::{Value, json};
 
 use crate::geometry::V3;
+use crate::map::keys::{
+    CLASS_KEY, GROUP_CLASS, MODEL_CLASS, MODEL_ID_KEY, NAME_KEY, ORIGIN_KEY, SKY_AXIS_KEY,
+    SKY_DRAW_SCALE_KEY, SKY_ROTATION_KEY, SKY_SIDE_KEYS, WORLD_CLASS,
+};
 use crate::map::{MapEntity, vector};
 
 use super::faces::Owner;
-use super::input::{Input, MODEL_CLASS};
+use super::input::Input;
 use super::{to_gltf, to_gltf_direction};
 
 /// The class name the engine gives the entity that owns a model.
 const ENGINE_MODEL_CLASS: &str = "%Model%";
-/// The class of the entity holding the world's brushes and keys.
-pub(crate) const WORLD_CLASS: &str = "worldspawn";
 /// Entities whose brushes are part of the world and which have no place.
-const WORLD_CLASSES: [&str; 2] = [WORLD_CLASS, "func_group"];
+const WORLD_CLASSES: [&str; 2] = [WORLD_CLASS, GROUP_CLASS];
 /// Classes that give off light.
 const LIGHT_CLASSES: [&str; 2] = ["light", "spotlight"];
-/// The key naming an entity.
-pub(crate) const NAME_KEY: &str = "%name%";
-/// The key a `func_model` keeps its model number in.
-const MODEL_ID_KEY: &str = "model_id";
-/// The worldspawn keys of the six sky sides, in the order of the side
-/// file's `sky_used`, with the side names of the engine's sky.
-const SKY_SIDES: [(&str, &str); 6] = [
-    ("SkyLeft", "left"),
-    ("SkyRight", "right"),
-    ("SkyTop", "top"),
-    ("SkyBottom", "bottom"),
-    ("SkyFront", "front"),
-    ("SkyBack", "back"),
-];
+/// The side names of the engine's sky, in the order of
+/// [`SKY_SIDE_KEYS`].
+const SKY_SIDES: [&str; 6] = ["left", "right", "top", "bottom", "front", "back"];
 
 /// Three numbers from a key's text.
 pub(crate) fn parse_v3(text: &str) -> Option<V3> {
@@ -51,12 +42,9 @@ pub(crate) fn parse_v3(text: &str) -> Option<V3> {
     (parts.next().is_none() && v.iter().all(|c| c.is_finite())).then_some(v)
 }
 
-/// The key of an entity's place in map axes and units. Only this
-/// spelling: a converted level also keeps the old games' "Origin" field,
-/// which is in the engine's axes and stays as it is.
-const ORIGIN_KEY: &str = "origin";
-
-/// The entity's `origin`, in map units.
+/// The entity's `origin`, in map units. Only this spelling: a converted
+/// level also keeps the old games' "Origin" field, which is in the
+/// engine's axes and stays as it is.
 pub(crate) fn origin(entity: &MapEntity) -> Option<V3> {
     entity.get(ORIGIN_KEY).and_then(parse_v3)
 }
@@ -164,7 +152,7 @@ pub(crate) fn write_nodes(
             let extras = json!({
                 "entity": [
                     ["Model", number.to_string()],
-                    ["classname", ENGINE_MODEL_CLASS],
+                    [CLASS_KEY, ENGINE_MODEL_CLASS],
                     [NAME_KEY, name],
                     [ORIGIN_KEY, engine_axes_text(at)],
                 ],
@@ -227,13 +215,13 @@ pub(crate) fn scene_extras(input: &Input<'_>, metres_per_unit: f32) -> Value {
     let world_pairs: Value = world
         .pairs
         .iter()
-        .filter(|(k, _)| k != "classname")
+        .filter(|(k, _)| k != CLASS_KEY)
         .map(|(k, v)| json!([k, v]))
         .collect();
     extras["world"] = world_pairs;
     let used = input.level.extras.as_ref().map(|e| e.sky_used.as_slice());
     let mut textures = serde_json::Map::new();
-    for (i, (key, side)) in SKY_SIDES.iter().enumerate() {
+    for (i, (key, side)) in SKY_SIDE_KEYS.iter().zip(SKY_SIDES).enumerate() {
         let on = used.is_none_or(|u| u.get(i).copied().unwrap_or(true));
         if let Some(name) = world.get(key).filter(|n| on && !n.is_empty()) {
             textures.insert((*side).to_owned(), json!(name));
@@ -247,13 +235,13 @@ pub(crate) fn scene_extras(input: &Input<'_>, metres_per_unit: f32) -> Value {
                 .unwrap_or(default)
         };
         let axis = world
-            .get("SkyAxis")
+            .get(SKY_AXIS_KEY)
             .and_then(parse_v3)
             .map_or(Vec3::Y, to_gltf_direction);
         extras["sky"] = json!({
             "axis": axis.to_array(),
-            "degrees_per_minute": number("SkyRotation", 0.0),
-            "scale": number("SkyDrawScale", 1.0),
+            "degrees_per_minute": number(SKY_ROTATION_KEY, 0.0),
+            "scale": number(SKY_DRAW_SCALE_KEY, 1.0),
             "textures": textures,
         });
     }

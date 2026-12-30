@@ -151,6 +151,8 @@ fn a_door_becomes_a_model_with_its_motion() {
                 }),
             }],
         }),
+        locked: false,
+        origin_locked: false,
     });
     level.extras = Some(extras);
     let built = run(&level);

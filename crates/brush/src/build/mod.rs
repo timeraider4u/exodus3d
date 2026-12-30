@@ -98,7 +98,7 @@ fn check_leaks(input: &input::Input<'_>, cell: Option<f64>) -> (Option<Flood>, O
         .entities
         .iter()
         .enumerate()
-        .filter(|(_, e)| e.brushes.is_empty() && e.classname() != entities::WORLD_CLASS)
+        .filter(|(_, e)| e.brushes.is_empty() && e.classname() != crate::map::keys::WORLD_CLASS)
         .filter_map(|(i, e)| Some((i, entities::origin(e)?)))
         .collect();
     let solids = faces::sealing_solids(input);
@@ -178,7 +178,7 @@ fn animate(
                 .map
                 .entities
                 .get(entity)?
-                .get(entities::NAME_KEY)?
+                .get(crate::map::keys::NAME_KEY)?
                 .to_owned();
             Some((name, (node, *numbers.get(&entity)?, *origins.get(&entity)?)))
         })

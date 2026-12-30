@@ -160,6 +160,8 @@ pub(crate) fn side_file(
             current_key_time: f64::from(m.current_key_time),
             transform: transform(&m.transform),
             motion: m.motion.as_ref().map(motion),
+            locked: false,
+            origin_locked: false,
         })
         .collect();
     let groups = level

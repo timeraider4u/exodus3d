@@ -7,7 +7,7 @@ use glam::{Quat, Vec3};
 use scene::{Animation, Channel, Interpolation, Keys, Scene, Track};
 use serde_json::json;
 
-use crate::extras::{self, Model};
+use crate::extras::{self, Model, ROTATION_VALUES, TRANSLATION_VALUES};
 use crate::geometry::V3;
 use crate::motion::hermite_tangents;
 
@@ -20,10 +20,6 @@ const HERMITE_ZERO_TANGENTS: u32 = 2;
 /// Rotation key-list code for squad curves (spec 5.10), played here as
 /// slerp.
 const SQUAD: u32 = 2;
-/// Values after the time in a translation key: x, y, z.
-const TRANSLATION_VALUES: usize = 3;
-/// Values after the time in a rotation key: w, x, y, z.
-const ROTATION_VALUES: usize = 4;
 /// Values per key of a glTF cubic spline: in-tangent, value, out-tangent.
 const SPLINE_VALUES: usize = 3;
 
@@ -205,6 +201,8 @@ mod tests {
                     translation,
                 }],
             }),
+            locked: false,
+            origin_locked: false,
         }
     }
 

@@ -23,13 +23,20 @@ pub const MAX_EXTRAS_BYTES: usize = 128 << 20;
 pub const MAX_TRANSLUCENCY: f64 = 255.0;
 
 /// Brush flags as the side file stores them: the bits of `FORMAT_SPEC.md`
-/// 6.5, kept unchanged from the old editable levels. Only those the build
-/// reads are named here.
+/// 6.5, kept unchanged from the old editable levels.
 pub mod brush_flags {
     /// Solid and visible.
     pub const SOLID: u32 = 0x1;
     /// Solid, visible and see-through.
     pub const WINDOW: u32 = 0x2;
+    /// Visible with a wave effect.
+    pub const WAVY: u32 = 0x4;
+    /// Not used to split visibility.
+    pub const DETAIL: u32 = 0x8;
+    /// The inner cutting part of a hollow brush.
+    pub const HOLLOW_CUT: u32 = 0x10;
+    /// Old files only: every face is transparent.
+    pub const TRANSLUCENT: u32 = 0x20;
     /// Not solid but visible, such as water.
     pub const EMPTY: u32 = 0x40;
     /// A cutting brush: removes its volume from earlier brushes of the
@@ -37,17 +44,83 @@ pub mod brush_flags {
     pub const SUBTRACT: u32 = 0x80;
     /// Solid but invisible.
     pub const CLIP: u32 = 0x100;
+    /// A marker for flocking objects.
+    pub const FLOCKING: u32 = 0x200;
+    /// A group brush forming a hollow shell (spec 6.6).
+    pub const HOLLOW: u32 = 0x400;
     /// A thin brush whose faces are drawn from both sides.
     pub const SHEET: u32 = 0x800;
+    /// Hidden in the editor.
+    pub const HIDDEN: u32 = 0x1000;
+    /// Cannot be changed in the editor.
+    pub const LOCKED: u32 = 0x2000;
     /// An extra split for the old visibility calculation; not drawn.
     pub const HINT: u32 = 0x4000;
+    /// An area separator.
+    pub const AREA: u32 = 0x8000;
+    /// The user content bits 16–31 (User 1–16), such as water or lava.
+    pub const USER: u32 = 0xffff_0000;
+    /// The bits that give a brush its type, of which a brush has one:
+    /// Solid, Window, Empty, Cut (Subtract), Clip or Hint (spec 6.5, and
+    /// the editor's brush dialog, `EDITOR_WORKFLOWS.md` 1.5).
+    pub const TYPES: u32 = SOLID | WINDOW | EMPTY | SUBTRACT | CLIP | HINT;
+
+    /// The names of the brush flags, lowest bit first, as the side file's
+    /// `flag_words` gives them.
+    const NAMES: [&str; 16] = [
+        "solid",
+        "window",
+        "wavy",
+        "detail",
+        "hollow-cut",
+        "translucent",
+        "empty",
+        "subtract",
+        "clip",
+        "flocking",
+        "hollow",
+        "sheet",
+        "hidden",
+        "locked",
+        "hint",
+        "area",
+    ];
+
+    /// The words for a set of brush flags, such as "solid detail user1".
+    pub fn words(flags: u32) -> String {
+        let mut words: Vec<String> = Vec::new();
+        for bit in 0..u32::BITS {
+            if flags & (1 << bit) != 0 {
+                words.push(match NAMES.get(bit as usize) {
+                    Some(name) => (*name).to_owned(),
+                    // The first bit past the names is "user1".
+                    None => format!("user{}", bit as usize + 1 - NAMES.len()),
+                });
+            }
+        }
+        words.join(" ")
+    }
 }
 
 /// Face flags as the side file stores them: the bits of `FORMAT_SPEC.md`
-/// 6.6a. Only those the build reads are named here.
+/// 6.6a.
 pub mod face_flags {
+    /// A mirror.
+    pub const MIRROR: u32 = 0x1;
+    /// Full bright, with no lightmap.
+    pub const FULL_BRIGHT: u32 = 0x2;
     /// The sky shows through the face.
     pub const SKY: u32 = 0x4;
+    /// The face gives off light.
+    pub const LIGHT: u32 = 0x8;
+    /// Gouraud shaded, with no lightmap.
+    pub const GOURAUD: u32 = 0x40;
+    /// Flat shaded, with no lightmap.
+    pub const FLAT: u32 = 0x80;
+    /// The texture follows the brush when it moves or turns.
+    pub const TEXTURE_LOCK: u32 = 0x100;
+    /// Visible; set on almost every face.
+    pub const VISIBLE: u32 = 0x200;
     /// The face is drawn from both sides.
     pub const SHEET: u32 = 0x400;
     /// The face is see-through by its translucency value.
@@ -174,6 +247,24 @@ pub struct Model {
     pub transform: Transform,
     /// Its motion, if it has one.
     pub motion: Option<Motion>,
+    /// Whether the model is locked against changes in the editor
+    /// (`EDITOR_WORKFLOWS.md` 1.9). Written only when set, so that older
+    /// side files read and written again stay unchanged.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub locked: bool,
+    /// Whether the model's origin stays put when its brushes move
+    /// (Lock Origin, 1.9). Written only when set.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub origin_locked: bool,
+}
+
+/// For serde: whether a flag is off, and so left out of the file.
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's skip_serializing_if passes a reference"
+)]
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 /// A rotation matrix (rows) and a translation.
@@ -197,6 +288,11 @@ pub struct Motion {
     /// One path per moving part; models have one.
     pub paths: Vec<Path>,
 }
+
+/// Values after the time in a translation key: x, y, z.
+pub const TRANSLATION_VALUES: usize = 3;
+/// Values after the time in a rotation key: w, x, y, z.
+pub const ROTATION_VALUES: usize = 4;
 
 /// Rotation and translation keys of one path.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

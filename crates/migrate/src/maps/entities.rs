@@ -3,6 +3,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use brush::geometry::{Plane, V3};
+use brush::map::keys::{
+    CLASS_KEY, GROUP_CLASS, GROUP_FLAGS_KEY, MAP_VERSION, MODEL_CLASS, MODEL_ID_KEY, NAME_KEY,
+    ORIGIN_KEY, SKY_AXIS_KEY, SKY_DRAW_SCALE_KEY, SKY_ROTATION_KEY, SKY_SIDE_KEYS, TEXTURE_LIB_KEY,
+    WORLD_CLASS,
+};
 use brush::map::{MapBrush, MapEntity, MapFace, MapFile, clean_value, number, vector};
 
 use legacy_formats::DecodeNotes;
@@ -19,40 +24,7 @@ const EDITOR_FLAGS: u32 = brush_flags::HOLLOW
     | brush_flags::HIDDEN
     | brush_flags::LOCKED;
 
-/// The names of the brush flags (spec 6.5), lowest bit first.
-const FLAG_NAMES: [&str; 16] = [
-    "solid",
-    "window",
-    "wavy",
-    "detail",
-    "hollow-cut",
-    "translucent",
-    "empty",
-    "subtract",
-    "clip",
-    "flocking",
-    "hollow",
-    "sheet",
-    "hidden",
-    "locked",
-    "hint",
-    "area",
-];
-
-/// The words for a set of brush flags, such as "solid detail user1".
-pub(crate) fn flag_words(flags: u32) -> String {
-    let mut words: Vec<String> = Vec::new();
-    for bit in 0..32u32 {
-        if flags & (1 << bit) != 0 {
-            words.push(match FLAG_NAMES.get(bit as usize) {
-                Some(name) => (*name).to_owned(),
-                // The first bit past the names is "user1".
-                None => format!("user{}", bit as usize + 1 - FLAG_NAMES.len()),
-            });
-        }
-    }
-    words.join(" ")
-}
+pub(crate) use brush::extras::brush_flags::words as flag_words;
 
 /// One entity to write: its keys and its brushes.
 struct EntityOut {
@@ -136,7 +108,7 @@ fn origin_text(p: [f32; 3]) -> String {
 fn level_entity(e: &Entity, notes: &mut DecodeNotes) -> Vec<(String, String)> {
     let mut pairs = Vec::with_capacity(e.pairs.len());
     for (key, value) in &e.pairs {
-        let value = if key == "origin" {
+        let value = if key == ORIGIN_KEY {
             let parts: Vec<f32> = value
                 .split_whitespace()
                 .filter_map(|s| s.parse().ok())
@@ -146,7 +118,7 @@ fn level_entity(e: &Entity, notes: &mut DecodeNotes) -> Vec<(String, String)> {
                 _ => {
                     notes.warnings.push(format!(
                         "entity {:?}: origin {value:?} is not three numbers and is kept as it is",
-                        e.get("%name%").unwrap_or(e.classname())
+                        e.get(NAME_KEY).unwrap_or(e.classname())
                     ));
                     value.clone()
                 }
@@ -156,8 +128,8 @@ fn level_entity(e: &Entity, notes: &mut DecodeNotes) -> Vec<(String, String)> {
         };
         pairs.push((key.clone(), value));
     }
-    if e.get("origin").is_none() && e.style == 0 {
-        pairs.push(("origin".to_owned(), origin_text(e.origin)));
+    if e.get(ORIGIN_KEY).is_none() && e.style == 0 {
+        pairs.push((ORIGIN_KEY.to_owned(), origin_text(e.origin)));
     }
     pairs
 }
@@ -175,21 +147,14 @@ impl Layout {
     ) -> Self {
         let sky = &level.sky;
         let mut world = vec![
-            pair("classname", "worldspawn"),
-            pair("mapversion", "220"),
-            pair("TextureLib", level.texture_lib.clone()),
-            pair("SkyAxis", vector(to_map(sky.axis.map(f64::from)))),
-            pair("SkyRotation", number(f64::from(sky.speed))),
-            pair("SkyDrawScale", number(f64::from(sky.scale))),
+            pair(CLASS_KEY, WORLD_CLASS),
+            pair(MAP_VERSION.0, MAP_VERSION.1),
+            pair(TEXTURE_LIB_KEY, level.texture_lib.clone()),
+            pair(SKY_AXIS_KEY, vector(to_map(sky.axis.map(f64::from)))),
+            pair(SKY_ROTATION_KEY, number(f64::from(sky.speed))),
+            pair(SKY_DRAW_SCALE_KEY, number(f64::from(sky.scale))),
         ];
-        let sides = [
-            "SkyLeft",
-            "SkyRight",
-            "SkyTop",
-            "SkyBottom",
-            "SkyFront",
-            "SkyBack",
-        ];
+        let sides = SKY_SIDE_KEYS;
         for (key, (used, name)) in sides.iter().zip(&sky.faces) {
             world.push(pair(key, if *used { name.clone() } else { String::new() }));
         }
@@ -203,13 +168,13 @@ impl Layout {
             .iter()
             .map(|m| EntityOut {
                 pairs: vec![
-                    pair("classname", "func_model"),
-                    pair("%name%", m.name.clone()),
+                    pair(CLASS_KEY, MODEL_CLASS),
+                    pair(NAME_KEY, m.name.clone()),
                     pair(
-                        "origin",
+                        ORIGIN_KEY,
                         vector(to_map(m.transform.translation.map(f64::from))),
                     ),
-                    pair("model_id", m.id.to_string()),
+                    pair(MODEL_ID_KEY, m.id.to_string()),
                 ],
                 pieces: Vec::new(),
             })
@@ -235,9 +200,9 @@ impl Layout {
         for (kind, pieces) in groups {
             entities.push(EntityOut {
                 pairs: vec![
-                    pair("classname", "func_group"),
+                    pair(CLASS_KEY, GROUP_CLASS),
                     pair("_tb_name", flag_words(kind)),
-                    pair("brush_flags", kind.to_string()),
+                    pair(GROUP_FLAGS_KEY, kind.to_string()),
                 ],
                 pieces,
             });

@@ -1,6 +1,6 @@
 [package]
 name = "legacy-formats-fuzz"
-description = "Fuzz targets for the old-format parsers, the engine's sound decoder and the .map reader. Needs nightly Rust and cargo-fuzz."
+description = "Fuzz targets for the old-format parsers, the engine's sound decoder the .map reader and the editor's commands. Needs nightly Rust and cargo-fuzz."
 version = "0.0.0"
 edition = "2024"
 license = "MIT"
@@ -14,6 +14,7 @@ libfuzzer-sys = "0.4.13"
 legacy-formats = { path = "../crates/legacy-formats" }
 audio = { path = "../crates/audio" }
 brush = { path = "../crates/brush" }
+edit = { path = "../crates/edit" }
 
 # Not part of the main workspace: it needs nightly Rust.
 [workspace]
@@ -83,6 +84,13 @@ bench = false
 [[bin]]
 name = "map_text"
 path = "fuzz_targets/map_text.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "edit_commands"
+path = "fuzz_targets/edit_commands.rs"
 test = false
 doc = false
 bench = false

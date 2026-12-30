@@ -6,7 +6,7 @@
 *.local.md
 /docs/PLAN.md
 
-# Original game files are never checked in (see docs/BRIEF.md). Tests use
+# Original game files are never checked in (see docs/PROVENANCE.md). Tests use
 # small files that the project generates itself.
 samples/
 gtest-handoff/

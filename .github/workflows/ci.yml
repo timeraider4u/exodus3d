@@ -14,7 +14,8 @@ env:
   # The renderer's GPU tests fail instead of skipping when no adapter is found.
   RENDER_TESTS_REQUIRE_GPU: 1
   # The runtime's window test opens a real window on Xvfb and drives it with
-  # xdotool; it fails instead of skipping when either is missing.
+  # xdotool; it fails instead of skipping when either is missing. winit loads
+  # libxkbcommon-x11 for X11 keyboard input when the window opens.
   RUNTIME_TESTS_REQUIRE_WINDOW: 1
   # The X server both jobs run their tests on.
   XVFB_ARGS: -screen 0 640x480x24
@@ -32,10 +33,10 @@ jobs:
             --component rustfmt,clippy --target wasm32-unknown-unknown
           rustup default "$RUST_TOOLCHAIN"
 
-      - name: Install a software Vulkan driver, the ALSA headers, Xvfb and xdotool
+      - name: Install a software Vulkan driver, the ALSA headers, Xvfb, xdotool and X11 keyboard support
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libasound2-dev xvfb xdotool
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libasound2-dev xvfb xdotool libxkbcommon-x11-0
 
       - name: Install cargo-deny
         run: cargo install --locked cargo-deny
@@ -64,10 +65,10 @@ jobs:
         with:
           tool: cargo-llvm-cov
 
-      - name: Install a software Vulkan driver, the ALSA headers, Xvfb and xdotool
+      - name: Install a software Vulkan driver, the ALSA headers, Xvfb, xdotool and X11 keyboard support
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libasound2-dev xvfb xdotool
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libasound2-dev xvfb xdotool libxkbcommon-x11-0
 
       # Native code only: the browser-only sources are not built here.
       - name: Measure test coverage

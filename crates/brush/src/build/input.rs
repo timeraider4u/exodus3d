@@ -3,16 +3,10 @@
 
 use crate::Level;
 use crate::extras::{FaceExtras, brush_flags};
+use crate::map::keys::{GROUP_FLAGS_KEY, MODEL_CLASS};
 use crate::map::{MapBrush, MapEntity};
 
 use super::faces::Owner;
-
-/// The class of the entities whose brushes form a moving model.
-pub(crate) const MODEL_CLASS: &str = "func_model";
-
-/// The key of a `func_group` that gives its brushes' flags when there is
-/// no side file, as `migrate maps` writes it.
-const GROUP_FLAGS_KEY: &str = "brush_flags";
 
 /// One brush of the level.
 pub(crate) struct BrushInput<'a> {

@@ -11,7 +11,7 @@ cd "$(dirname "$0")/.."
 # Groups as in docs/BRIEF.md, Metrics. A crate that does not exist yet is skipped.
 ENGINE=(assets scene render physics audio runtime brush)
 MIGRATION=(legacy-formats migrate)
-EDITOR=(editor)
+EDITOR=(edit editor)
 # Folders, not crate names: the level walker is an example program.
 OTHER_TOOLS=(examples/walk)
 GAME_DIRS=(examples/arena)

@@ -7,11 +7,12 @@
 //! TrenchBroom's source (its Valve face reader, and its texture
 //! coordinates u = dot(P, U ÷ scale) + offset in pixels). See PROVENANCE.
 
+pub mod keys;
 mod read;
 mod write;
 
 pub use read::{MAX_MAP_BYTES, MapError};
-pub use write::{clean_value, number, vector};
+pub use write::{clean_value, number, stored, vector};
 
 use crate::geometry::V3;
 
@@ -63,6 +64,21 @@ pub struct MapFace {
     pub scale: [f64; 2],
 }
 
+impl MapFace {
+    /// Rounds every number to what the file holds ([`stored`]), so that
+    /// the face written and read back is unchanged.
+    pub fn round_to_file(&mut self) {
+        for p in &mut self.points {
+            *p = p.map(stored);
+        }
+        self.u = self.u.map(stored);
+        self.v = self.v.map(stored);
+        self.shift = self.shift.map(stored);
+        self.scale = self.scale.map(stored);
+        self.rotate = stored(self.rotate);
+    }
+}
+
 impl MapEntity {
     /// The value of the first pair with `key`.
     pub fn get(&self, key: &str) -> Option<&str> {
@@ -74,7 +90,7 @@ impl MapEntity {
 
     /// The entity's class, or an empty string.
     pub fn classname(&self) -> &str {
-        self.get("classname").unwrap_or_default()
+        self.get(keys::CLASS_KEY).unwrap_or_default()
     }
 }
 

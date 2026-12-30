@@ -137,6 +137,14 @@ ecb107476bcc693113ed10094e1f0c60d5ea5e8dea4cec9b46e117f50f44f7ca  FORMAT_SPEC.md
   the output is unchanged byte for byte, and the converted files were read
   and written again by the `brush` crate. The `.map` fuzzer started from
   the two converted levels copied to the ignored corpus folder.
+- From `docs/spec/EDITOR_WORKFLOWS.md`, `docs/spec/FORMAT_SPEC.md` and
+  `docs/FORMAT_NOTES.md`, for milestone 7 step 3 (the `edit` crate): the
+  sections its code cites. These are 1.2 and 1.4-1.11 of the workflows;
+  5.10, 6.5, 6.6, 6.6a, 6.7, 6.8, 6.9, 6.10 and 7.2 of the format spec;
+  and FN-006. Sample files: the two editable levels were converted by
+  `migrate maps` before and after the change, to show that the output is
+  unchanged byte for byte, and the converted files were opened and saved
+  again as `edit` documents. The command fuzzer starts from nothing.
 - `docs/BRIEF.md`.
 
 ## Web use
@@ -205,3 +213,4 @@ ecb107476bcc693113ed10094e1f0c60d5ea5e8dea4cec9b46e117f50f44f7ca  FORMAT_SPEC.md
 - Milestone 7 step 1, 2026-12-29: serde 1.0.230 (MIT or Apache-2.0) is
   added for the side file. No web search.
 - Milestone 7 step 2, 2026-12-29: no web search and no new dependency.
+- Milestone 7 step 3, 2026-12-30: no web search and no new dependency.

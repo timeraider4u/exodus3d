@@ -1,0 +1,25 @@
+[
+  { "do": "create_group", "name": "room" },
+  { "do": "set_texture", "name": "base/floor" },
+  { "do": "add_box", "min": [-16, -16, -16], "max": [272, 272, 0] },
+  { "do": "set_texture", "name": "base/wall" },
+  { "do": "add_box", "min": [-16, -16, 128], "max": [272, 272, 144] },
+  { "do": "add_box", "min": [-16, -16, 0], "max": [0, 272, 128] },
+  { "do": "add_box", "min": [256, -16, 0], "max": [272, 272, 128] },
+  { "do": "add_box", "min": [0, -16, 0], "max": [256, 0, 128] },
+  { "do": "add_box", "min": [0, 256, 0], "max": [256, 272, 128] },
+  { "do": "set_texture", "name": "base/lift" },
+  { "do": "add_box", "min": [192, 192, 0], "max": [256, 256, 8] },
+  { "do": "add_model", "name": "lift1" },
+  { "do": "start_animating", "name": "lift1" },
+  { "do": "move", "delta": [0, 0, 96] },
+  { "do": "stop_animating", "time": 4 },
+  { "do": "add_entity", "class": "light", "at": [128, 128, 112] },
+  { "do": "set_field", "key": "light", "value": "300" },
+  { "do": "add_entity", "class": "info_player_start", "at": [64, 64, 24] },
+  { "do": "set_sky", "sides": [
+      { "used": true, "texture": "sky/left" }, { "used": true, "texture": "sky/right" },
+      { "used": true, "texture": "sky/up" }, { "used": true, "texture": "sky/down" },
+      { "used": true, "texture": "sky/front" }, { "used": true, "texture": "sky/back" }
+    ], "axis": [0, 0, 1], "speed": 6, "scale": 1 }
+]

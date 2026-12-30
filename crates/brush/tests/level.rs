@@ -100,6 +100,8 @@ fn extras(map: &MapFile) -> Extras {
                     }),
                 }],
             }),
+            locked: false,
+            origin_locked: false,
         }],
         groups: vec![Group {
             name: "Default".to_owned(),

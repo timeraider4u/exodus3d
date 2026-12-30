@@ -19,6 +19,12 @@ pub fn number(v: f64) -> String {
     }
 }
 
+/// `v` as the file holds it: rounded to six decimals, as [`number`]
+/// writes it and the reader reads it back.
+pub fn stored(v: f64) -> f64 {
+    number(v).parse().unwrap_or(v)
+}
+
 /// Three numbers separated by spaces.
 pub fn vector(v: V3) -> String {
     format!("{} {} {}", number(v[0]), number(v[1]), number(v[2]))

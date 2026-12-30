@@ -7,6 +7,8 @@
 //!   cannot hold: face and brush properties, model motions, groups and
 //!   compiler settings.
 //! - [`motion`]: key curves of moving models (spec 5.10).
+//! - [`shapes`]: new brushes from a few settings, such as boxes.
+//! - [`texture`]: the old editor's texture projection (spec 6.6a).
 //! - [`Level`]: a `.map` with its side file, checked to belong together.
 //! - [`build`]: a level to the scene the engine plays, with a leak check
 //!   ([`leak`]).
@@ -23,5 +25,7 @@ pub mod leak;
 mod level;
 pub mod map;
 pub mod motion;
+pub mod shapes;
+pub mod texture;
 
 pub use level::{Level, LevelError};

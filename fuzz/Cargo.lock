@@ -217,6 +217,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "edit"
+version = "0.1.0"
+dependencies = [
+ "brush",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -477,6 +487,7 @@ version = "0.0.0"
 dependencies = [
  "audio",
  "brush",
+ "edit",
  "legacy-formats",
  "libfuzzer-sys",
 ]

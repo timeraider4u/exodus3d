@@ -32,8 +32,7 @@ const TEXTURE_NAME_LEN: usize = 32;
 
 ## Pull requests and commits
 
-- The first line of a pull request description names the plan's work item it belongs to in full:
-  the phase, stage, milestone and work package or step, with their numbers and names, as the
-  planning documents give them.
+- The first line of a pull request description names the milestone it belongs to, by its name as
+  the planning documents give it, without a number.
 - A commit message may carry the same line as the first line of its body. Its subject line stays
-  plain words and never names a work item.
+  plain words and never names a milestone.

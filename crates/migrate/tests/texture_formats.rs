@@ -154,7 +154,7 @@ fn native_bitmaps_and_other_containers() {
     let (ok, report) = migrate(&input.join("hero.act"), &root, &["--overwrite"]);
     assert!(!ok);
     assert!(
-        report.contains("actors are converted in milestone 4"),
+        report.contains("actors are converted by `migrate actors`"),
         "{report}"
     );
     let (ok, report) = migrate(&root.join("in/missing.bmp"), &root, &[]);

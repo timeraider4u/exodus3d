@@ -23,6 +23,8 @@ How to build and run the checks is in [BUILDING.md](BUILDING.md).
 
 - Engine crates never open files: they load everything through `assets`.
 - Only `migrate` may depend on `legacy-formats`. The engine never reads old formats.
+- The engine crates (`assets`, `scene`, `render`, `physics`, `audio`, `runtime` and `brush`) also
+  build for browsers (`wasm32-unknown-unknown`); `scripts/ci.sh` checks this.
 - `unsafe` code is not allowed.
 - Old game files are untrusted input. Parsers check every length and offset and never panic.
 - Original game files are never committed. Tests use small files the project generates itself.

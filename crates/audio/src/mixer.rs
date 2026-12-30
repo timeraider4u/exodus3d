@@ -123,7 +123,7 @@ impl std::error::Error for AudioError {}
 /// mute switch (requirements 5.1–5.2).
 ///
 /// In a browser, create it only after the player has clicked or pressed a
-/// key: browsers keep audio silent until then (`docs/BRIEF.md`).
+/// key: browsers keep audio silent until then.
 ///
 /// The backend `B` is the sound device by default. Tests and tools pass
 /// another [`Backend`] to render the mix themselves.

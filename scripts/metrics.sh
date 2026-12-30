@@ -8,7 +8,7 @@ set -euo pipefail
 export PATH="$HOME/.cargo/bin:$PATH"
 cd "$(dirname "$0")/.."
 
-# Groups as in docs/BRIEF.md, Metrics. A crate that does not exist yet is skipped.
+# Groups as in docs/METRICS.md. A crate that does not exist yet is skipped.
 ENGINE=(assets scene render physics audio runtime brush)
 MIGRATION=(legacy-formats migrate)
 EDITOR=(edit editor)

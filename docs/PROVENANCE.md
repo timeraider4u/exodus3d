@@ -31,7 +31,11 @@ whatever the model already knew.
 The committed `docs/BRIEF.md` leaves out the brief's local setup section
 (machine, Linux users, folder paths and the start prompt) and the owner's
 name. Mentions of the working plan now say that it is kept outside the
-repository. Nothing else differs from the owner's original.
+repository. Nothing else differed from the owner's original. Since 2026-12-30
+the committed brief keeps only the goal, the fixed requirements, the clean-room
+rules, the start check and the rules for the specs in the repository; the rest
+went out of date and is kept in the working plan. The brief as first committed
+is in commit `c52a60a`.
 
 ## Rules followed
 

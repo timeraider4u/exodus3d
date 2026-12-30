@@ -1,12 +1,16 @@
-# Coverage is reported on pull requests but does not fail them.
+# Coverage gates pull requests (both checks are required on main):
+# - project: total coverage may fall at most `threshold` below the base
+#   branch's (a margin for rounding, not for untested code);
+# - patch: the lines a pull request changes must be this well covered.
 coverage:
   status:
     project:
       default:
-        informational: true
+        target: auto
+        threshold: 0.1%
     patch:
       default:
-        informational: true
+        target: 95%
 
 comment:
   layout: "condensed_header, diff, files"

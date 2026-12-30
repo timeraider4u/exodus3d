@@ -76,38 +76,38 @@ Check current versions and licences before adding a crate. Only `migrate` may de
 | Actors and motions | glTF 2.0 with skins and animations |
 | Editable levels | Valve 220 `.map`, which TrenchBroom can also open |
 
-## Milestones
+## Deliverables
 
-Migration tools come first: they are useful alone, and they supply test content for the engine and editor. Finish and show each milestone before starting the next.
+Migration tools come first: they are useful alone, and they supply test content for the engine and editor. The working plan, kept outside the repository, sets the order of the work.
 
-1. **Workspace.** Cargo workspace, MIT licence, `PROVENANCE.md`, and continuous integration on Linux.
+- **Workspace.** Cargo workspace, MIT licence, `PROVENANCE.md`, and continuous integration on Linux.
    - Done when formatting, lints and tests pass on a clean checkout.
-2. **Textures.** Convert textures to PNG, including transparency.
+- **Textures.** Convert textures to PNG, including transparency.
    - Done when every sample converts or gives a clear error, and the images look right.
-3. **Compiled levels.** Convert to `.glb` with geometry, materials, lights and entities.
+- **Compiled levels.** Convert to `.glb` with geometry, materials, lights and entities.
    - Done when the files pass the Khronos glTF validator and a GTest level looks right in Blender.
-4. **Actors.** Convert to `.glb` with skeleton, skin and motions.
+- **Actors.** Convert to `.glb` with skeleton, skin and motions.
    - Done when a GTest actor plays its motions correctly in Blender.
-5. **Editable levels.** Convert to `.map` with brushes, texture alignment and entities.
+- **Editable levels.** Convert to `.map` with brushes, texture alignment and entities.
    - Done when a converted level opens in TrenchBroom with correct geometry.
-6. **Runtime.** Load a converted level, walk around with collision, and show an animated actor.
+- **Runtime.** Load a converted level, walk around with collision, and show an animated actor.
    - Done when a converted GTest level is playable on Linux Mint.
-7. **Level editor.** Provide the views, brush tools, texturing, entity editing, and build and preview steps from `EDITOR_WORKFLOWS.md`.
+- **Level editor.** Provide the views, brush tools, texturing, entity editing, and build and preview steps from `EDITOR_WORKFLOWS.md`.
    - Done when a small level can be made from scratch and played without leaving the editor.
-8. **Actor and texture tools.** Provide preview, import and material editing for the new formats.
+- **Actor and texture tools.** Provide preview, import and material editing for the new formats.
    - Done when each old tool’s workflow has a replacement, or a written reason why it doesn’t need one.
 
 ## Example game
 
 The repository includes a small, original first-person arena game in `examples/arena`. It tests the engine in real use and serves as a starting point for new games. It fills the same role as GTest but is not a port of it.
 
-It grows with the milestones:
+It grows with the engine and tools:
 
-| After milestone | The game can |
+| Once this is ready | The game can |
 | --- | --- |
-| 6 (Runtime) | Walk through a simple test level, with doors, pickups and sound |
-| 7 (Level editor) | Run a full level built in the new editor, with one weapon, simple computer opponents, scoring and a menu |
-| 8 (Actor and texture tools) | Use characters and materials prepared with the new tools |
+| Runtime | Walk through a simple test level, with doors, pickups and sound |
+| Level editor | Run a full level built in the new editor, with one weapon, simple computer opponents, scoring and a menu |
+| Actor and texture tools | Use characters and materials prepared with the new tools |
 
 **Rules**
 
@@ -123,7 +123,7 @@ It grows with the milestones:
 
 The runtime and the example game must also be able to run in a web browser through WebAssembly. Linux Mint stays the main platform. A browser version of the editor is optional and comes last.
 
-**Rules from the first milestone on**
+**Rules from the start**
 
 - Continuous integration also compiles `scene`, `render`, `physics`, `audio`, `runtime` and `brush` for `wasm32-unknown-unknown`, as soon as each crate exists.
 - Load all assets through one asynchronous interface, with a disk version and a web version. Engine crates never open files directly.
@@ -132,11 +132,11 @@ The runtime and the example game must also be able to run in a web browser throu
 - Load sounds into memory in the browser: [kira can’t stream sounds or load them from files there](https://docs.rs/crate/kira/0.12.4). Start audio only after a click or key press.
 - Keep web levels small, and compress textures and models for download.
 
-**Web steps**
+**In the browser**
 
-1. After milestone 6: the test level runs in a browser, with mouse look, sound and a loading screen.
-2. After milestone 7: the example game can be played from a static web page.
-3. Optional, after milestone 8: the editor runs in a browser, with files opened and saved by upload and download.
+- With the runtime: the test level runs in a browser, with mouse look, sound and a loading screen.
+- With the level editor: the example game can be played from a static web page.
+- Optional, with the actor and texture tools: the editor runs in a browser, with files opened and saved by upload and download.
 
 **Done when** the example game is playable in current Firefox and Chrome on Linux Mint, with WebGL2 as well as with WebGPU where the browser offers it.
 
@@ -144,7 +144,7 @@ The migration tools stay command-line programs.
 
 ## Metrics
 
-Keep `docs/METRICS.md` up to date after every milestone, and finish it at the end of the project. The old code’s figures are in session 1’s `METRICS.md`, which is checked in under `docs/spec/`.
+Keep `docs/METRICS.md` up to date as each deliverable is finished, and finish it at the end of the project. The old code’s figures are in session 1’s `METRICS.md`, which is checked in under `docs/spec/`.
 
 Count with `cloc` as session 1 did, ideally in the same version, and record the commands and the commit. Leave out `target/`, generated files and dependencies.
 
@@ -176,8 +176,8 @@ The owner decides these. Until then, use the default.
 | Decision | Default | Needed by |
 | --- | --- | --- |
 | Project name | Neutral crate names | First public release |
-| Own engine on wgpu, or a layer on Bevy | Own engine on wgpu | Milestone 6 |
-| Format for editable levels | Valve 220 `.map` | Milestone 5 |
-| Old baked lightmaps: keep or rebuild | Convert the light sources, rebuild the lighting | Milestone 6 |
-| Game scripting | None; games are written in Rust | After milestone 7 |
-| Windows and macOS support | Not tested, but not blocked | After milestone 6 |
+| Own engine on wgpu, or a layer on Bevy | Own engine on wgpu | Runtime |
+| Format for editable levels | Valve 220 `.map` | Editable levels |
+| Old baked lightmaps: keep or rebuild | Convert the light sources, rebuild the lighting | Runtime |
+| Game scripting | None; games are written in Rust | After the level editor |
+| Windows and macOS support | Not tested, but not blocked | After the runtime |

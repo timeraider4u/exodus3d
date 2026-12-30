@@ -98,7 +98,7 @@ impl Converter<'_> {
                 &source,
                 explicit,
                 "a container that is not a texture library (.txl); \
-                 actors are converted in milestone 4",
+                 actors are converted by `migrate actors`",
             ),
             (Some(FileKind::EegcLibrary), _) => self.eegc(&source, &data, &collection),
             (Some(FileKind::Wad2), _) => self.wad2(&source, &data, &collection),

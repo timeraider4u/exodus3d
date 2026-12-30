@@ -1,14 +1,13 @@
 # Metrics
 
-Status: after milestone 6 (runtime, example game stage 1 and web step 1). Measured 2026-12-28 at
-commit `df0d632`.
+Measured 2026-12-28 at commit `df0d632`.
 
 The figures for the original Genesis3D 1.x code come from session 1's
 [`spec/METRICS.md`](spec/METRICS.md). Line counts show size, not quality. The new engine relies on
 external crates for much of its work (wgpu for graphics, rapier3d for collision, kira for sound,
 winit for windows and input), and their code is not counted in its lines. At this stage the new
 code is the workspace, the migration tools, the engine crates, the level walker and the example
-game's first stage: it has no editor yet.
+game: it has no editor yet.
 
 ## 1. How it was measured
 
@@ -161,8 +160,8 @@ listed in the report but is not a warning.
 
 - Validator: Khronos glTF Validator 2.0.0-dev.3.10, all messages on: no errors, warnings, infos or
   hints.
-- Since milestone 4 the motions are written as keys sampled at 30 frames per second (Blender
-  ignores cubic-spline tangents); the file sizes above are from milestone 3 and grow slightly.
+- The motions are now written as keys sampled at 30 frames per second (Blender ignores
+  cubic-spline tangents); the file sizes above were measured before that change and grow slightly.
 - Blender 5.3.1 imports both files: geometry, materials, lights and all 39 motions. Renders from
   the start points look right; each door and lift moves by its stored distance.
 - Dropped and listed in the report: 85 and 108 sky faces (the sky shows through them), the baked
@@ -226,18 +225,18 @@ The old figures are from session 1, measured on 2026-12-23. "Once" counts identi
 | Engine: comment lines | 31 538 (C, C++ and headers, both branches, once) | 1 392 Rust and 14 WGSL |
 | Tools: code lines | 215 904 (editor, level compiler, actor and texture tools; C, C++ and headers, once) | 802: the level walker; no editor or other tools yet |
 | Migration tools: code lines | No counterpart | 13 551, tests and test-file writers included |
-| Sample game: code lines | 27 103 (GTest, C++ and headers) | 1 885 (`examples/arena`, stage 1, with its asset maker and tests) |
+| Sample game: code lines | 27 103 (GTest, C++ and headers) | 1 885 (`examples/arena`, with its asset maker and tests) |
 | Languages | C, C++, headers, one assembler file, plus IDL, Windows resource scripts, HTML help and MSBuild project files | Rust and WGSL, plus shell scripts, TOML, YAML, JSON, HTML and Markdown |
 | Dependencies | Bundled third-party code: DirectX 8.1 SDK headers, zziplib, FreeImage and others, 147 499 code lines (once) | External crates, not bundled: 18 direct, 329 in total; their lines are not counted |
 
 **Only on one side:**
 
 - **Old only:** the assembler file, the Windows resource scripts and HTML help, bundled
-  third-party source, and engine features deferred past milestone 6: light styles, mirrors, sky
+  third-party source, and engine features not yet in the new engine: light styles, mirrors, sky
   boxes, sprites, beams, procedural textures, rigid bodies and joints, blob shadows, shadows from
   lights, visibility data, and networking with demos.
 - **New only:** the migration tools (textures to PNG, levels and actors to glTF, editable levels to
   `.map`), the asset-loading interface for disk and browser, the browser build (WebGPU and WebGL2),
   and fuzz testing.
-- **Not comparable yet:** the tools row, until the editor arrives in milestone 7, and the sample
-  game row: GTest is a full game, the arena is a first stage with one test level.
+- **Not comparable yet:** the tools row, until the editor is done, and the sample
+  game row: GTest is a full game, the arena is a small game with one test level.

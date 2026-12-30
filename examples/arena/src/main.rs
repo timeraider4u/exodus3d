@@ -1,6 +1,5 @@
-//! A small, original first-person arena game. Stage 1, after the engine's
-//! runtime milestone: walk through a test level, open a door, ride a lift
-//! and collect the eight crystals.
+//! A small, original first-person arena game: walk through a test level,
+//! open a door, ride a lift and collect the eight crystals.
 //!
 //! ```text
 //! cargo run --release -p arena [-- assets folder]

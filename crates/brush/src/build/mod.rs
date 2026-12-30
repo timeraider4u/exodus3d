@@ -39,8 +39,7 @@ use crate::Level;
 use crate::geometry::V3;
 use crate::leak::{self, Flood, LeakCheck};
 
-/// Metres per map unit: one unit is one centimetre (milestone 7,
-/// decision 3).
+/// Metres per map unit: one unit is one centimetre.
 pub const DEFAULT_METRES_PER_UNIT: f32 = 0.01;
 
 /// Where the build gets a texture's image, by the name the faces use.

@@ -1,8 +1,7 @@
 //! Entity classes: their fields, field types, defaults and icons, from a
-//! JSON file per game (open decision 4 of milestone 7), plus the four
-//! classes the old editor always defined (spec 7.2). The file takes the
-//! place of the old C headers; its fields mean what the header pragmas
-//! meant there.
+//! JSON file per game, plus the four classes the old editor always defined
+//! (spec 7.2). The file takes the place of the old C headers; its fields
+//! mean what the header pragmas meant there.
 //!
 //! ```json
 //! { "format": "exodus3d entity definitions", "version": 1,

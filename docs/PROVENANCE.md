@@ -76,69 +76,69 @@ ecb107476bcc693113ed10094e1f0c60d5ea5e8dea4cec9b46e117f50f44f7ca  FORMAT_SPEC.md
   `ENGINE_REQUIREMENTS.md` section 10. The sample files were checksummed but
   not opened.
 - From `docs/spec/`: `METRICS.md` in full, for the old figures in
-  `docs/METRICS.md` (milestone 1).
-- From `docs/spec/FORMAT_SPEC.md`, for milestone 2: sections 1-3 in full,
+  `docs/METRICS.md`.
+- From `docs/spec/FORMAT_SPEC.md`, for the texture converter: sections 1-3 in full,
   and 7.8, 7.10 and 7.11. From `ENGINE_REQUIREMENTS.md`: the lines about
   alpha and transparency (7.5, 7.6, 7.7, 7.12, 7.13).
-- Sample files, for milestone 2: all texture and image samples were
+- Sample files, for the texture converter: all texture and image samples were
   converted by `scripts/sample-run.sh`. Two short observation scripts read
   `editor/gedit.txl`, `editor/fusion.pal`, `editor/fusion.wad` and
   `gtest/levels/gedit.txl` to settle `FORMAT_NOTES.md` FN-001 and FN-002.
   The scripts were written from the spec and kept outside the repository.
-- From `docs/spec/FORMAT_SPEC.md`, for milestone 3: section 4 in full and
+- From `docs/spec/FORMAT_SPEC.md`, for the level converter: section 4 in full and
   sections 5.5-5.10 (motions, which compiled levels contain). From
   `ENGINE_REQUIREMENTS.md`: the lines found by searching for units, scale,
   glTF and lightmaps (the coordinate note and 1.2, 2.5, 4.1, 6.1, 6.7, 7.2,
   7.3, 7.13, 8.4).
-- Sample files, for milestone 3: both compiled levels were converted by
+- Sample files, for the level converter: both compiled levels were converted by
   `migrate levels`. One short observation script, written from spec 4.2 and
   4.15 and kept outside the repository, read their models chunks to settle
   `FORMAT_NOTES.md` FN-003.
-- From `docs/spec/FORMAT_SPEC.md`, for milestone 4: section 5 in full. From
+- From `docs/spec/FORMAT_SPEC.md`, for the actor converter: section 5 in full. From
   `ENGINE_REQUIREMENTS.md`: section 6 (actors).
-- Sample files, for milestone 4: all 10 sample actors were converted by
+- Sample files, for the actor converter: all 10 sample actors were converted by
   `migrate actors`. Short observation scripts, written from spec 5 and kept
   outside the repository, read their bones, triangles and motions to settle
   `FORMAT_NOTES.md` FN-005 and to compute bone positions from spec 5.8 and
   5.10 for comparison with Blender. Blender renders of `dema.act` settled
   FN-004. The fuzzer started from two sample actors copied to a scratch
   folder.
-- From `docs/spec/FORMAT_SPEC.md`, for milestone 5: section 6 in full,
+- From `docs/spec/FORMAT_SPEC.md`, for the `.map` converter: section 6 in full,
   section 5.8 (transform layout) and the text-map lines of 7.9a; in
   `EDITOR_WORKFLOWS.md` the lines about importing text maps.
-- Sample files, for milestone 5: both editable levels were converted by
+- Sample files, for the `.map` converter: both editable levels were converted by
   `migrate maps`, and the level texture library by `migrate textures`.
   Observation scripts, written from spec 4, 5.10 and 6 and kept outside the
   repository, compared the converted `.map` files with the compiled levels
   of the same name to settle `FORMAT_NOTES.md` FN-006 and FN-007. The
   fuzzer started from the two sample levels copied to a scratch folder.
-- From `docs/spec/ENGINE_REQUIREMENTS.md`, for milestone 6 step 4 (sound):
+- From `docs/spec/ENGINE_REQUIREMENTS.md`, for the `audio` crate:
   section 5. Sample files: the 23 `.wav` samples were decoded by the
   `audio` crate's `soundcheck` example and compared with Python's `wave`
   module (`FORMAT_NOTES.md` FN-008). The fuzzer started from four sample
   sounds copied to the ignored corpus folder.
-- From `docs/spec/ENGINE_REQUIREMENTS.md`, for the rest of milestone 6
-  (2026-12-25 to 2026-12-27): the sections the code cites. These are 1.6,
+- From `docs/spec/ENGINE_REQUIREMENTS.md`, for the other engine crates
+  and the example game (2026-12-25 to 2026-12-27): the sections the code cites. These are 1.6,
   2.1, 2.2, 4.2, 4.3 and 6.1-6.3 in `scene`; 1.6, 7.2, 7.4, 7.9-7.12 and
   11.2 in `render`; 3.1-3.3, 3.7 and 4.4 in `physics`; 1.6, 9.1, 9.2 and
   11.2 in `runtime`; and 3.3, 4.4 and 5.3 in the example game. This entry
-  was written at the end of milestone 6 from those citations, the commits
-  and the working plan; it was not kept step by step as before.
-- Sample files, for milestone 6: the converted sample levels and actors
+  was written afterwards from those citations, the commits and the working
+  plan; it was not kept up as the work went on, as the others were.
+- Sample files, for the engine crates: the converted sample levels and actors
   (output of `migrate`, not the originals) were loaded by `scene`, drawn
   by `render`'s snapshot example and walked through with `examples/walk`.
   The example game uses none of them: its level, model, textures and
   sounds are made by its own code (`examples/arena/ASSETS.md`).
-- From `docs/spec/EDITOR_WORKFLOWS.md`, for the milestone 7 plan
+- From `docs/spec/EDITOR_WORKFLOWS.md`, for planning the level editor
   (2026-12-29): sections 1 (level editor), 2 (level previewer) and 6
   (gaps) in full.
-- Sample files, for milestone 7 step 1: the two editable levels were
+- Sample files, for the `brush` crate: the two editable levels were
   converted by `migrate maps` before and after the change, to show that
   the output is unchanged byte for byte, and the converted files were read
   and written again by the `brush` crate. The `.map` fuzzer started from
   the two converted levels copied to the ignored corpus folder.
 - From `docs/spec/EDITOR_WORKFLOWS.md`, `docs/spec/FORMAT_SPEC.md` and
-  `docs/FORMAT_NOTES.md`, for milestone 7 step 3 (the `edit` crate): the
+  `docs/FORMAT_NOTES.md`, for the `edit` crate: the
   sections its code cites. These are 1.2 and 1.4-1.11 of the workflows;
   5.10, 6.5, 6.6, 6.6a, 6.7, 6.8, 6.9, 6.10 and 7.2 of the format spec;
   and FN-006. Sample files: the two editable levels were converted by
@@ -155,20 +155,20 @@ ecb107476bcc693113ed10094e1f0c60d5ea5e8dea4cec9b46e117f50f44f7ca  FORMAT_SPEC.md
   material was opened.
 - crates.io and GitHub, to check crate versions and licences before each
   dependency is added (recorded in the commit that adds it).
-- No web search was used for milestone 2: every format fact comes from the
+- No web search was used for the texture converter: every format fact comes from the
   spec or from the samples.
-- Milestone 3, 2026-12-24: tools for checking the output, downloaded to a
+- Level converter, 2026-12-24: tools for checking the output, downloaded to a
   scratch folder outside the repository: the Khronos glTF Validator
   2.0.0-dev.3.10 (Apache-2.0, from its GitHub releases page) and Blender
   5.3.1 (GPL, from download.blender.org, checksum verified). No format
   information was looked up.
-- Milestone 4, 2026-12-24: no web search. To find out why Blender played
+- Actor converter, 2026-12-24: no web search. To find out why Blender played
   cubic-spline animations differently from the file, two files of Blender's
   own glTF importer (`io_scene_gltf2/blender/imp/animation_utils.py` and
   `animation_node.py`, part of the Blender download above) were read: it
   keeps only the key values and draws its own curve. Nothing was copied;
   the converter now writes sampled linear keys instead.
-- Milestone 5, 2026-12-25, facts about the Valve 220 `.map` format, which
+- `.map` converter, 2026-12-25, facts about the Valve 220 `.map` format, which
   is not a Genesis3D format:
   - A web search for the format. The Valve Developer wiki pages it found
     refused automated reading (HTTP 403) and were not opened.
@@ -193,24 +193,24 @@ ecb107476bcc693113ed10094e1f0c60d5ea5e8dea4cec9b46e117f50f44f7ca  FORMAT_SPEC.md
   - TrenchBroom 2026.2 (GPL-3.0, Linux AppImage from its GitHub releases
     page, checksum verified) was downloaded to a scratch folder and run
     under Xvfb to look at converted levels.
-- Milestone 6 step 4, 2026-12-25: no web search. The `.wav` layout (RIFF
+- `audio` crate, 2026-12-25: no web search. The `.wav` layout (RIFF
   chunks, the `fmt ` fields, the extensible header) is the public Microsoft
   and IBM RIFF WAVE format, written from general knowledge; it is not a
   Genesis3D format. kira 0.12.6's own source (MIT or Apache-2.0, from
   crates.io) was read for its interfaces: sound data, handles, backends and
   the pan law.
-- Milestone 6, steps 5-8, 2026-12-25 to 2026-12-27: crate versions and
+- Window, input and browser build, 2026-12-25 to 2026-12-27: crate versions and
   licences were checked as above (winit, web-time, wasm-bindgen). Tools
   downloaded outside the repository: wasm-bindgen-cli from crates.io, at
   the version in `Cargo.lock`, and Playwright 1.66.1 with its Chromium
   build, to test the browser build locally. `.github/workflows/pages.yml`
   uses GitHub's own Pages actions. No Genesis3D material was opened.
-- Milestone 7 planning, 2026-12-29: crates.io pages for the current
+- Planning the level editor, 2026-12-29: crates.io pages for the current
   versions, licences and `wgpu`/`winit` requirements of egui, egui-wgpu,
   egui-winit, eframe and egui_dock; the name lookups for `exodus3d` crates;
   and wgpu's changelog (CHANGELOG.md on GitHub), to compare wgpu 30 and 31.
   No format information was looked up.
-- Milestone 7 step 1, 2026-12-29: serde 1.0.230 (MIT or Apache-2.0) is
+- `brush` crate, 2026-12-29: serde 1.0.230 (MIT or Apache-2.0) is
   added for the side file. No web search.
-- Milestone 7 step 2, 2026-12-29: no web search and no new dependency.
-- Milestone 7 step 3, 2026-12-30: no web search and no new dependency.
+- Level build from brushes, 2026-12-29: no web search and no new dependency.
+- `edit` crate, 2026-12-30: no web search and no new dependency.

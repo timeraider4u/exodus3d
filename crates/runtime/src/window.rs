@@ -359,3 +359,16 @@ async fn start_gpu(
 fn report(error: &RunError) {
     eprintln!("error: {error}");
 }
+
+#[cfg(test)]
+mod tests {
+    use super::RunError;
+
+    #[test]
+    fn run_errors_say_what_failed() {
+        let window = RunError::Window("no display".to_owned());
+        let graphics = RunError::Graphics("no adapter".to_owned());
+        assert_eq!(window.to_string(), "cannot open a window: no display");
+        assert_eq!(graphics.to_string(), "cannot start graphics: no adapter");
+    }
+}

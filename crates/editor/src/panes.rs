@@ -3,6 +3,8 @@
 
 use egui::{Rect, pos2};
 
+use crate::view::Flat;
+
 /// Panes in a level window: two rows of two.
 pub const PANE_COUNT: usize = 4;
 /// Panes in a row.
@@ -13,9 +15,9 @@ const COLUMNS: usize = 2;
 pub enum Pane {
     /// A flat view looking down the vertical axis.
     Top,
-    /// A flat view looking along the first horizontal axis.
+    /// A flat view looking along Y.
     Front,
-    /// A flat view looking along the second horizontal axis.
+    /// A flat view looking along X.
     Side,
     /// The level through a movable camera, as outlines.
     Wireframe,
@@ -42,6 +44,17 @@ impl Pane {
             Self::Side => "Side",
             Self::Wireframe => "3D Wireframe",
             Self::Textured => "Texture View",
+        }
+    }
+
+    /// The axis a flat view looks along; `None` for the 3D views.
+    #[must_use]
+    pub fn flat(self) -> Option<Flat> {
+        match self {
+            Self::Top => Some(Flat::Top),
+            Self::Front => Some(Flat::Front),
+            Self::Side => Some(Flat::Side),
+            Self::Wireframe | Self::Textured => None,
         }
     }
 }

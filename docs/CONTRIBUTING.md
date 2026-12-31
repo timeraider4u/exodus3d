@@ -16,6 +16,7 @@ How to build and run the checks is in [BUILDING.md](BUILDING.md).
 | `crates/runtime` | Window, game loop and input on winit, the same on Linux and in browsers |
 | `crates/brush` | Brush geometry and the level editor's files (Valve 220 `.map` with a JSON side file), and the level build: brushes to a playable scene, with a leak check |
 | `crates/edit` | The level editor's command layer, with no window: a document changed only by undoable commands, which tests and scripts send as JSON |
+| `crates/editor` | The level editor's window on egui and wgpu: four views of a level, turning mouse and keys into `edit` commands |
 | `examples/walk` | Walks through a converted level with collision, doors, lifts and an actor |
 | `examples/arena` | The example game |
 

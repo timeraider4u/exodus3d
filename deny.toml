@@ -15,7 +15,20 @@ confidence-threshold = 0.9
 # kira needs triple_buffer, which is MPL-2.0: file-level copyleft, fine to
 # use unmodified in an MIT project. Allowed for that crate only, by the
 # owner's decision on 2026-12-25.
-exceptions = [{ crate = "triple_buffer", allow = ["MPL-2.0"] }]
+#
+# The editor's interface, egui, draws text with fonts bundled in
+# epaint_default_fonts: Ubuntu Light under the Ubuntu Font Licence and emoji
+# and icon fonts under the SIL Open Font Licence. Both are permissive font
+# licences: keep the notice, rename a changed font. On Windows the clipboard
+# needs clipboard-win and error-code, which are BSL-1.0 (Boost), a
+# permissive licence like MIT. Allowed for those crates only, by the owner's
+# decision on 2026-12-31.
+exceptions = [
+    { crate = "triple_buffer", allow = ["MPL-2.0"] },
+    { crate = "epaint_default_fonts", allow = ["OFL-1.1", "Ubuntu-font-1.0"] },
+    { crate = "clipboard-win", allow = ["BSL-1.0"] },
+    { crate = "error-code", allow = ["BSL-1.0"] },
+]
 
 [licenses.private]
 # The workspace's own crates are MIT and not published.

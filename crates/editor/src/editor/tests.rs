@@ -313,6 +313,7 @@ fn number_pad_keys_zoom_the_current_flat_view() {
 fn ctrl_r_centres_the_views_on_the_selection() {
     let ctx = egui::Context::default();
     let mut editor = Editor::with_document(two_boxes());
+    assert_eq!(editor.title(), "Untitled* - exodus3d editor");
     frame(&mut editor, &ctx, Vec::new());
     let zoom = editor.flat_view(Flat::Front).zoom;
     frame(&mut editor, &ctx, vec![press(Key::R, Modifiers::COMMAND)]);
@@ -337,4 +338,18 @@ fn the_status_bar_shows_where_the_pointer_is_in_a_flat_view() {
     let texts = frame(&mut editor, &ctx, Vec::new());
     let status = "Top view, Camera mode, x 132, y 132";
     assert!(texts.iter().any(|(t, _)| t == status), "{texts:?}");
+}
+
+#[test]
+fn the_view_menu_centres_on_the_selection_and_nothing_selected_moves_nothing() {
+    let ctx = egui::Context::default();
+    let mut editor = Editor::with_document(two_boxes());
+    click(&mut editor, &ctx, "View");
+    click(&mut editor, &ctx, "Centre on selection (Ctrl+R)");
+    assert_eq!(editor.flat_view(Flat::Top).centre, [232.0, 232.0]);
+    let mut empty = Editor::new();
+    frame(&mut empty, &ctx, Vec::new());
+    let (top, camera) = (empty.flat_view(Flat::Top), empty.camera());
+    frame(&mut empty, &ctx, vec![press(Key::R, Modifiers::COMMAND)]);
+    assert_eq!((empty.flat_view(Flat::Top), empty.camera()), (top, camera));
 }

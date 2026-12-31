@@ -198,6 +198,9 @@ mod tests {
         view.frame(rect(), [0.0, 0.0], [400.0, 100.0]);
         assert_eq!(view.centre, [200.0, 50.0]);
         assert!((view.zoom - 0.4).abs() < 1e-12, "160 of 200 points");
+        view.frame(rect(), [5.0, 5.0], [5.0, 5.0]);
+        assert_eq!(view.centre, [5.0, 5.0]);
+        assert!((view.zoom - 0.4).abs() < 1e-12, "a point keeps the zoom");
     }
 
     #[test]

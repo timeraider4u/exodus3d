@@ -202,7 +202,13 @@ mod tests {
         let behind = camera.project_segment(rect(), [-10.0, 0.0, 0.0], [-20.0, 5.0, 0.0]);
         assert!(behind.is_none());
         let through = camera.project_segment(rect(), [-10.0, 0.0, 0.0], [10.0, 0.0, 0.0]);
-        assert!(through.is_some());
+        let back = camera.project_segment(rect(), [10.0, 0.0, 0.0], [-10.0, 0.0, 0.0]);
+        let (through, back) = (through.expect("cut"), back.expect("cut"));
+        assert_eq!(
+            (through.0, through.1),
+            (back.1, back.0),
+            "cut the same either way"
+        );
     }
 
     #[test]
@@ -249,5 +255,8 @@ mod tests {
         camera.position = [0.0, 0.0, 0.0];
         camera.look_at([0.0, 100.0, 0.0]);
         assert!((camera.yaw - FRAC_PI_2).abs() < 1e-12 && camera.pitch.abs() < 1e-12);
+        let before = camera;
+        camera.look_at([0.0, 0.0, 0.5]);
+        assert_eq!(camera, before, "too close to look at");
     }
 }

@@ -5,6 +5,8 @@
 //! a clip rectangle each; this draws them in order, clipped by scissor
 //! rectangles, with the textures egui has set.
 
+#[cfg(test)]
+mod gpu_tests;
 mod textures;
 
 use egui::epaint::textures::TexturesDelta;

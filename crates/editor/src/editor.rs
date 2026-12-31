@@ -173,17 +173,62 @@ impl Default for Editor {
 mod tests {
     use super::Editor;
     use crate::panes::{PANE_COUNT, Pane};
-    use egui::{Event, Key, Modifiers, RawInput, Rect, pos2};
+    use egui::epaint::Shape;
+    use egui::{Event, Key, Modifiers, PointerButton, Pos2, RawInput, Rect, pos2};
 
-    /// Runs one frame of the editor's interface with `events`.
-    fn frame(editor: &mut Editor, ctx: &egui::Context, events: Vec<Event>) {
+    /// Frames a menu may take to open or close after a click.
+    const SETTLE: usize = 3;
+
+    /// Runs one frame of the editor's interface with `events`, and returns
+    /// each text it drew with where it stands.
+    fn frame(editor: &mut Editor, ctx: &egui::Context, events: Vec<Event>) -> Vec<(String, Rect)> {
         let input = RawInput {
             screen_rect: Some(Rect::from_min_max(pos2(0.0, 0.0), pos2(800.0, 600.0))),
             events,
             ..RawInput::default()
         };
-        ctx.run_ui(input, |ui| editor.ui(ui))
-            .drop_without_applying_deltas();
+        let mut output = ctx.run_ui(input, |ui| editor.ui(ui));
+        let mut texts = Vec::new();
+        for clipped in std::mem::take(&mut output.shapes) {
+            texts_in(&clipped.shape, &mut texts);
+        }
+        output.drop_without_applying_deltas();
+        texts
+    }
+
+    fn texts_in(shape: &Shape, texts: &mut Vec<(String, Rect)>) {
+        match shape {
+            Shape::Text(text) => {
+                let rect = text.galley.rect.translate(text.pos.to_vec2());
+                texts.push((text.galley.text().to_owned(), rect));
+            }
+            Shape::Vec(shapes) => shapes.iter().for_each(|s| texts_in(s, texts)),
+            _ => {}
+        }
+    }
+
+    fn button(pos: Pos2, pressed: bool) -> Event {
+        Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        }
+    }
+
+    /// Clicks the text `label` where the editor last drew it.
+    fn click(editor: &mut Editor, ctx: &egui::Context, label: &str) {
+        let texts = frame(editor, ctx, Vec::new());
+        let (_, rect) = texts
+            .iter()
+            .find(|(text, _)| text == label)
+            .unwrap_or_else(|| panic!("'{label}' is shown"));
+        let at = rect.center();
+        frame(editor, ctx, vec![Event::PointerMoved(at), button(at, true)]);
+        frame(editor, ctx, vec![button(at, false)]);
+        for _ in 0..SETTLE {
+            frame(editor, ctx, Vec::new());
+        }
     }
 
     fn f6(shift: bool) -> Event {
@@ -230,5 +275,31 @@ mod tests {
         assert!(rects.iter().all(|r| r.width() > 0.0 && r.height() > 0.0));
         assert!(rects[0].min.y > 0.0, "the menu is above the panes");
         assert!((rects[1].max.x - 800.0).abs() < 1.0);
+    }
+
+    #[test]
+    fn the_view_menu_sets_the_current_pane_and_moves_between_panes() {
+        let ctx = egui::Context::default();
+        let mut editor = Editor::default();
+        click(&mut editor, &ctx, "View");
+        click(&mut editor, &ctx, Pane::Textured.label());
+        assert_eq!(editor.panes()[0], Pane::Textured);
+        click(&mut editor, &ctx, "View");
+        click(&mut editor, &ctx, "Next pane (F6)");
+        assert_eq!(editor.current(), 1);
+        click(&mut editor, &ctx, "View");
+        click(&mut editor, &ctx, "Previous pane (Shift+F6)");
+        assert_eq!(editor.current(), 0);
+        assert!(!editor.document().is_modified(), "only the view changed");
+    }
+
+    #[test]
+    fn file_exit_closes_the_editor() {
+        let ctx = egui::Context::default();
+        let mut editor = Editor::new();
+        click(&mut editor, &ctx, "File");
+        assert!(!editor.wants_exit());
+        click(&mut editor, &ctx, "Exit");
+        assert!(editor.wants_exit());
     }
 }

@@ -15,8 +15,9 @@ use editor::{Editor, PANE_COUNT, run_watched};
 
 /// `xdotool` finds the window by this part of its title.
 const TITLE: &str = "exodus3d editor";
-/// The size the resize step changes the window to.
-const RESIZED: (u32, u32) = (900, 600);
+/// The size the resize step changes the window to: small enough for CI's
+/// 640×480 screen, so that the click after it lands inside the window.
+const RESIZED: (u32, u32) = (600, 440);
 /// How long one step may wait for its input to arrive.
 const STEP_TIMEOUT: Duration = Duration::from_secs(10);
 /// Set in CI: a missing display or `xdotool` fails instead of skipping.
@@ -61,15 +62,17 @@ const STEPS: &[Step] = &[
         send: || "key shift+F6".to_owned(),
         arrived: |e, _| e.current() == 0,
     },
-    Step {
-        name: "click a pane",
-        send: || format!("mousemove --window {WINDOW} {LAST_PANE} click {LEFT_BUTTON}"),
-        arrived: |e, _| e.current() == PANE_COUNT - 1,
-    },
+    // The window opens larger than a small screen: shrink it before
+    // clicking, or the click may fall outside the screen.
     Step {
         name: "resize",
         send: || format!("windowsize --sync {WINDOW} {} {}", RESIZED.0, RESIZED.1),
         arrived: |e, before| (e.pane_rects()[1].max.x - before.width).abs() > 1.0,
+    },
+    Step {
+        name: "click a pane",
+        send: || format!("mousemove --window {WINDOW} {LAST_PANE} click {LEFT_BUTTON}"),
+        arrived: |e, _| e.current() == PANE_COUNT - 1,
     },
 ];
 

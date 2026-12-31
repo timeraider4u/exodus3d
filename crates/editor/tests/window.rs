@@ -1,6 +1,6 @@
 //! Opens the editor's real window and drives it with real input on
-//! whatever X display there is (Xvfb in CI): keys and clicks go through
-//! winit and egui to the editor. Input comes from `xdotool`, through the
+//! whatever X display there is (Xvfb in CI): keys, clicks and drags go
+//! through winit and egui to the editor. Input comes from `xdotool`, through the
 //! X test extension.
 //!
 //! A window needs the main thread, so this test has its own `main`
@@ -9,9 +9,10 @@
 
 use std::process::Command;
 use std::sync::Mutex;
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use editor::{Editor, PANE_COUNT, run_watched};
+use editor::{Editor, Flat, PANE_COUNT, run_watched};
 
 /// `xdotool` finds the window by this part of its title.
 const TITLE: &str = "exodus3d editor";
@@ -24,11 +25,24 @@ const STEP_TIMEOUT: Duration = Duration::from_secs(10);
 const REQUIRE: &str = "RUNTIME_TESTS_REQUIRE_WINDOW";
 /// Stands for the editor window's id in a step's `xdotool` arguments.
 const WINDOW: &str = "{window}";
-/// Stands for the centre of the last pane, in pixels from the window's
-/// top left.
-const LAST_PANE: &str = "{last pane}";
+/// Stands for the centre of pane N, in pixels from the window's top left,
+/// when followed by N and `}`.
+const PANE: &str = "{pane ";
+/// Stands for a point [`DRAG`] pixels right of a pane's centre, when
+/// followed by the pane's number and `}`.
+const PANE_RIGHT: &str = "{right of pane ";
+/// How far the drag steps move the mouse, in pixels.
+const DRAG: i32 = 60;
 /// X's number for the left mouse button.
 const LEFT_BUTTON: u8 = 1;
+/// X's number for the right mouse button.
+const RIGHT_BUTTON: u8 = 3;
+/// How long a drag waits between its parts, in seconds.
+const PAUSE: &str = "0.2";
+/// The pane at the top left, a Top view in a new window.
+const TOP_PANE: usize = 0;
+/// The pane at the top right, a 3D view in a new window.
+const VIEW_PANE: usize = 1;
 
 /// One step: what to send, and how the editor shows that it arrived.
 struct Step {
@@ -38,10 +52,14 @@ struct Step {
     arrived: fn(&Editor, &Before) -> bool,
 }
 
-/// What the editor showed when the step's input was sent: the right
-/// edge of the top right pane, in points.
+/// What the editor showed when the step's input was sent.
 struct Before {
+    /// The right edge of the top right pane, in points.
     width: f32,
+    /// The centre of the Top view.
+    top: [f64; 2],
+    /// The camera's heading.
+    yaw: f64,
 }
 
 /// In order: each step starts from what the one before left.
@@ -71,10 +89,50 @@ const STEPS: &[Step] = &[
     },
     Step {
         name: "click a pane",
-        send: || format!("mousemove --window {WINDOW} {LAST_PANE} click {LEFT_BUTTON}"),
+        send: || {
+            format!(
+                "mousemove --window {WINDOW} {PANE}{}}} click {LEFT_BUTTON}",
+                PANE_COUNT - 1
+            )
+        },
         arrived: |e, _| e.current() == PANE_COUNT - 1,
     },
+    // The pauses let each part of a drag arrive in a frame of its own, as
+    // a hand would.
+    Step {
+        name: "left drag scrolls the Top view",
+        send: || drag(TOP_PANE, LEFT_BUTTON),
+        arrived: |e, before| {
+            (e.flat_view(Flat::Top).centre[0] - before.top[0]).abs() > f64::EPSILON
+        },
+    },
+    Step {
+        name: "right drag turns the 3D view",
+        send: || drag(VIEW_PANE, RIGHT_BUTTON),
+        arrived: |e, before| (e.camera().yaw - before.yaw).abs() > f64::EPSILON,
+    },
 ];
+
+/// `xdotool` arguments that drag from the centre of `pane` to the right
+/// with X's mouse button `button`.
+fn drag(pane: usize, button: u8) -> String {
+    format!(
+        "mousemove --window {WINDOW} {PANE}{pane}}} mousedown {button} sleep {PAUSE} \
+         mousemove --window {WINDOW} {PANE_RIGHT}{pane}}} sleep {PAUSE} mouseup {button}"
+    )
+}
+
+/// `text` with each pane placeholder replaced by its point in pixels.
+fn place(text: &str, centres: &[(f32, f32)]) -> String {
+    let mut out = text.to_owned();
+    for (i, &(x, y)) in centres.iter().enumerate() {
+        let (x, y) = (x as i32, y as i32);
+        out = out.replace(&format!("{PANE}{i}}}"), &format!("{x} {y}"));
+        let right = x + DRAG;
+        out = out.replace(&format!("{PANE_RIGHT}{i}}}"), &format!("{right} {y}"));
+    }
+    out
+}
 
 /// Runs `xdotool` and returns the first line it printed.
 fn xdotool(args: &[&str]) -> String {
@@ -94,21 +152,26 @@ static SEEN: Mutex<Vec<&str>> = Mutex::new(Vec::new());
 #[derive(Default)]
 struct Probe {
     step: usize,
-    sent: Option<(Instant, f32)>,
+    sent: Option<(Instant, Before)>,
     window: Option<String>,
+    /// The `xdotool` of the last step. It runs beside the event loop, so
+    /// that the window keeps drawing frames while a drag pauses.
+    running: Option<JoinHandle<()>>,
 }
 
 impl Probe {
     /// Watches one frame; `false` once every step has arrived.
     fn watch(&mut self, editor: &Editor) -> bool {
         let Some(step) = STEPS.get(self.step) else {
+            self.finish();
             return false;
         };
-        let Some((sent, width)) = self.sent else {
+        let Some((sent, before)) = &self.sent else {
             self.send(step, editor);
             return true;
         };
-        if (step.arrived)(editor, &Before { width }) {
+        let sent = *sent;
+        if (step.arrived)(editor, before) {
             SEEN.lock().expect("not poisoned").push(step.name);
             self.step += 1;
             self.sent = None;
@@ -127,15 +190,36 @@ impl Probe {
             .window
             .get_or_insert_with(|| xdotool(&["search", "--name", TITLE]));
         let rects = editor.pane_rects();
-        let centre = rects[PANE_COUNT - 1].center();
-        let pane = format!("{} {}", centre.x as i32, centre.y as i32);
-        let send = (step.send)().replace(LAST_PANE, &pane);
-        let args: Vec<&str> = send
+        let centres: Vec<(f32, f32)> = rects.iter().map(|r| (r.center().x, r.center().y)).collect();
+        let send = place(&(step.send)(), &centres);
+        let args: Vec<String> = send
             .split_whitespace()
-            .map(|a| if a == WINDOW { window.as_str() } else { a })
+            .map(|a| {
+                if a == WINDOW {
+                    window.clone()
+                } else {
+                    a.to_owned()
+                }
+            })
             .collect();
-        xdotool(&args);
-        self.sent = Some((Instant::now(), rects[1].max.x));
+        self.finish();
+        self.running = Some(std::thread::spawn(move || {
+            let args: Vec<&str> = args.iter().map(String::as_str).collect();
+            xdotool(&args);
+        }));
+        let before = Before {
+            width: rects[1].max.x,
+            top: editor.flat_view(Flat::Top).centre,
+            yaw: editor.camera().yaw,
+        };
+        self.sent = Some((Instant::now(), before));
+    }
+
+    /// Waits for the last step's `xdotool`, passing on its failure.
+    fn finish(&mut self) {
+        if let Some(running) = self.running.take() {
+            running.join().expect("xdotool ran");
+        }
     }
 }
 

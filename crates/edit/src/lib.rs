@@ -41,8 +41,9 @@ pub use content::{
     LevelInfo, MAX_CHANNEL, NO_NAME, WHOLE_TOLERANCE,
 };
 pub use definitions::{
-    Class, ContentName, Definitions, DefinitionsError, FORMAT as DEFINITIONS_FORMAT, Field,
-    FieldType, MAX_DEFINITIONS_BYTES, Role, VERSION as DEFINITIONS_VERSION, built_in,
+    CAMERA_DEFAULT_ANGLES, Class, ContentName, Definitions, DefinitionsError,
+    FORMAT as DEFINITIONS_FORMAT, Field, FieldType, MAX_DEFINITIONS_BYTES, Role,
+    VERSION as DEFINITIONS_VERSION, built_in,
 };
 pub use document::{Document, EditError, Outcome};
 pub use entities::parse_point;

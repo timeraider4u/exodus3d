@@ -134,8 +134,14 @@ impl Document {
 
     /// The level's files, marking the document as saved.
     pub fn save(&mut self) -> Level {
-        self.saved_revision = self.revision;
+        self.mark_saved();
         self.level()
+    }
+
+    /// Marks the document as saved: call it once the files from
+    /// [`Document::level`] are written.
+    pub fn mark_saved(&mut self) {
+        self.saved_revision = self.revision;
     }
 
     /// Whether the document changed since it was opened or saved.

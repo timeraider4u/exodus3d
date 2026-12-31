@@ -1,12 +1,18 @@
 //! The level window's interface: menu, mode bar, panes and status bar.
 
+mod file;
+#[cfg(test)]
+mod file_tests;
 #[cfg(test)]
 mod tests;
 mod views;
 
+use std::path::PathBuf;
+
 use edit::Document;
 use egui::{Key, Modifiers, Rect, Ui};
 
+use self::file::{Action, Asking};
 use crate::mode::Mode;
 use crate::outlines::Outlines;
 use crate::panes::{DEFAULT_PANES, PANE_COUNT, Pane, step};
@@ -22,7 +28,10 @@ const START_MODE: Mode = Mode::Camera;
 /// One level being edited, and how its window shows it.
 pub struct Editor {
     document: Document,
-    name: Option<String>,
+    /// The `.map` the level was opened from or last saved to.
+    path: Option<PathBuf>,
+    /// The dialog or message over the panes.
+    asking: Option<Asking>,
     mode: Mode,
     panes: [Pane; PANE_COUNT],
     current: usize,
@@ -32,6 +41,8 @@ pub struct Editor {
     camera: Camera,
     /// Whether the views have been aimed at the level since it opened.
     framed: bool,
+    /// The camera the level kept, for the 3D views once they are aimed.
+    saved_camera: Option<Camera>,
     outlines: Outlines,
     /// Where the pointer is in a flat view, for the status bar.
     pointer: Option<String>,
@@ -51,7 +62,8 @@ impl Editor {
     pub fn with_document(document: Document) -> Self {
         Self {
             document,
-            name: None,
+            path: None,
+            asking: None,
             mode: START_MODE,
             panes: DEFAULT_PANES,
             current: 0,
@@ -59,6 +71,7 @@ impl Editor {
             flat_views: [FlatView::default(); Flat::ALL.len()],
             camera: Camera::default(),
             framed: false,
+            saved_camera: None,
             outlines: Outlines::default(),
             pointer: None,
             exit: false,
@@ -111,9 +124,17 @@ impl Editor {
     /// The window title: the level's name, marked when it has changes.
     #[must_use]
     pub fn title(&self) -> String {
-        let name = self.name.as_deref().unwrap_or(UNTITLED);
+        let name = self.name();
         let mark = if self.document.is_modified() { "*" } else { "" };
         format!("{name}{mark} - {TITLE}")
+    }
+
+    /// The level's file name, or [`UNTITLED`].
+    fn name(&self) -> String {
+        self.path
+            .as_deref()
+            .and_then(|p| p.file_name())
+            .map_or_else(|| UNTITLED.to_owned(), |n| n.to_string_lossy().into_owned())
     }
 
     /// Whether the designer asked to quit.
@@ -124,7 +145,10 @@ impl Editor {
 
     /// Draws the window's interface for one frame and acts on its input.
     pub fn ui(&mut self, ui: &mut Ui) {
-        self.keys(ui);
+        // A dialog takes the keys, such as letters typed into a name.
+        if self.asking.is_none() {
+            self.keys(ui);
+        }
         egui::Panel::top("menu").show(ui, |ui| {
             egui::MenuBar::new().ui(ui, |ui| self.menu(ui));
         });
@@ -142,6 +166,7 @@ impl Editor {
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE)
             .show(ui, |ui| self.draw_panes(ui));
+        self.show_asking(&ui.ctx().clone());
     }
 
     fn keys(&mut self, ui: &Ui) {
@@ -162,6 +187,15 @@ impl Editor {
             if input.consume_key(Modifiers::COMMAND, Key::R) {
                 self.centre_on_selection();
             }
+            if input.consume_key(Modifiers::COMMAND, Key::N) {
+                self.ask(Action::New);
+            }
+            if input.consume_key(Modifiers::COMMAND, Key::O) {
+                self.ask(Action::Open);
+            }
+            if input.consume_key(Modifiers::COMMAND, Key::S) {
+                self.save(None);
+            }
             let zoom_in = input.count_and_consume_key(none, Key::Plus);
             let zoom_out = input.count_and_consume_key(none, Key::Minus);
             if let Some(flat) = self.panes[self.current].flat() {
@@ -175,8 +209,26 @@ impl Editor {
 
     fn menu(&mut self, ui: &mut Ui) {
         ui.menu_button("File", |ui| {
+            if ui.button("New (Ctrl+N)").clicked() {
+                self.ask(Action::New);
+                ui.close();
+            }
+            if ui.button("Open... (Ctrl+O)").clicked() {
+                self.ask(Action::Open);
+                ui.close();
+            }
+            if ui.button("Save (Ctrl+S)").clicked() {
+                self.save(None);
+                ui.close();
+            }
+            if ui.button("Save As...").clicked() {
+                self.save_as(None);
+                ui.close();
+            }
+            ui.separator();
             if ui.button("Exit").clicked() {
-                self.exit = true;
+                self.ask(Action::Exit);
+                ui.close();
             }
         });
         ui.menu_button("View", |ui| {

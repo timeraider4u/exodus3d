@@ -47,10 +47,10 @@ impl std::error::Error for RunError {}
 /// closes when it returns `false`. Tests use it to watch the window.
 pub type Watch = Box<dyn FnMut(&Editor) -> bool>;
 
-/// Opens the editor's window on an empty level and runs it until the
-/// designer closes it.
-pub fn run() -> Result<(), RunError> {
-    run_shell(Editor::new(), None)
+/// Opens the editor's window on `editor` and runs it until the designer
+/// closes it.
+pub fn run(editor: Editor) -> Result<(), RunError> {
+    run_shell(editor, None)
 }
 
 /// Like [`run`], calling `watch` after every frame. The window draws
@@ -191,7 +191,12 @@ impl ApplicationHandler for Shell {
             return;
         };
         match &event {
-            WindowEvent::CloseRequested => return event_loop.exit(),
+            // The editor asks first whether to save changes.
+            WindowEvent::CloseRequested => {
+                self.editor.request_exit();
+                open.window.request_redraw();
+                return;
+            }
             WindowEvent::Resized(size) => {
                 open.gpu.config.width = size.width.max(1);
                 open.gpu.config.height = size.height.max(1);

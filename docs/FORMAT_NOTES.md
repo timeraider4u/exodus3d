@@ -175,3 +175,21 @@ centre, normal, texture and texture coordinates (spec 4.7, 6.6a).
   face sides that look into space no entity reaches when some entity sits
   in enclosed space. Texture coordinates were not compared here: they
   follow from the converted faces, which FN-007 checked.
+
+## FN-010: the sample levels' Camera entities were never moved, so this editor defines their angles
+
+- **Spec:** 7.2 (built-in class "Camera": `origin` and `angles`, default
+  "180 0 0") and EDITOR_WORKFLOWS 1.3 (the 3D view's camera is saved in the
+  level). Neither says what the three angles mean or in which order.
+- **Files:** `genvs.3dt` and `genvs2.3dt`, converted by `migrate maps`.
+- **Observation (2027-01-01):** each level has one Camera entity, the last
+  one, named `Camera1`, with `origin` "0 0 0" and `angles` "180 0 0": the
+  class's default, at the origin. Nothing in the samples shows a camera
+  that was moved.
+- **Conclusion:** this editor reads and writes `angles` as pitch, yaw and
+  roll in degrees, in the map's axes (Z up): yaw anticlockwise from X seen
+  from above, pitch positive looking up, roll always 0. A Camera at the
+  origin with the default angles counts as no saved camera, and the 3D view
+  takes in the whole level instead. Saving updates the first Camera entity,
+  or adds one at the end. Levels saved by the old editor with a moved
+  camera may open looking the wrong way.

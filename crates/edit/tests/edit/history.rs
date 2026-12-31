@@ -153,3 +153,14 @@ fn commands_read_and_write_as_json() {
         Command::Paste { offset: [0.0; 3] }
     );
 }
+
+#[test]
+fn marking_saved_clears_the_changes_until_the_next_one() {
+    let mut doc = Document::new();
+    add_box(&mut doc, [0.0; 3], [64.0; 3]);
+    assert!(doc.is_modified());
+    doc.mark_saved();
+    assert!(!doc.is_modified());
+    ok(&mut doc, Command::Undo);
+    assert!(doc.is_modified(), "undo past the save is a change");
+}

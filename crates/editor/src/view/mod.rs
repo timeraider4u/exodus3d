@@ -6,6 +6,7 @@
 //! one [`Camera`].
 
 mod camera;
+pub(crate) mod saved;
 
 pub use camera::Camera;
 

@@ -38,6 +38,10 @@ kira = { version = "0.12.6", default-features = false, features = ["cpal"] }
 # X11 and Wayland, without the drawn Wayland title bar (its crates are BSD-licensed).
 winit = { version = "0.30.13", default-features = false, features = ["rwh_06", "x11", "wayland", "wayland-dlopen"] }
 web-time = "1.1.0"
+# The editor's interface. egui-winit without its default features: no drawn
+# Wayland title bar (through winit's defaults) and no link opener.
+egui = { version = "0.38.1", default-features = false, features = ["default_fonts", "bytemuck"] }
+egui-winit = { version = "0.38.1", default-features = false, features = ["clipboard", "wayland", "x11"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

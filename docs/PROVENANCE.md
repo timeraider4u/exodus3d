@@ -266,3 +266,11 @@ ecb107476bcc693113ed10094e1f0c60d5ea5e8dea4cec9b46e117f50f44f7ca  FORMAT_SPEC.md
   added for the side file. No web search.
 - Level build from brushes, 2026-12-29: no web search and no new dependency.
 - `edit` crate, 2026-12-30: no web search and no new dependency.
+- `editor` crate, 2026-12-30 to 2026-12-31: egui 0.38.1 and egui-winit
+  0.38.1 (MIT or Apache-2.0) are added; versions, licences and their
+  `wgpu`/`winit` requirements were checked on crates.io. Through them come
+  `epaint_default_fonts`, whose fonts are under the SIL Open Font Licence
+  1.1 and the Ubuntu Font Licence 1.0, and on Windows `clipboard-win` and
+  `error-code` (BSL-1.0). The owner allowed these licences for those crates
+  only, on 2026-12-31. egui's painter is written for this project, from
+  egui's own interfaces; egui-wgpu was not used because it needs wgpu 30.

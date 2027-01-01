@@ -62,17 +62,17 @@ impl TexturedViews {
         let Some(build) = editor.preview_build() else {
             return 0;
         };
-        if self.uploaded.as_ref().map(|u| u.number) != Some(build.number) {
-            self.upload(build);
-        }
         let Self {
             renderer,
-            uploaded: Some(uploaded),
+            uploaded,
             textures,
-        } = self
-        else {
-            return 0;
-        };
+        } = self;
+        if uploaded.as_ref().is_some_and(|u| u.number != build.number)
+            && let Some(model) = uploaded.take().and_then(|u| u.model)
+        {
+            renderer.remove_model(model);
+        }
+        let uploaded = uploaded.get_or_insert_with(|| upload(renderer, build));
         let items: Vec<DrawItem<'_>> = uploaded
             .model
             .iter()
@@ -107,18 +107,15 @@ impl TexturedViews {
         }
         drawn
     }
+}
 
-    /// Puts `build` on the GPU in place of the build before it.
-    fn upload(&mut self, build: &Build) {
-        if let Some(model) = self.uploaded.take().and_then(|u| u.model) {
-            self.renderer.remove_model(model);
-        }
-        self.uploaded = Some(Uploaded {
-            number: build.number,
-            model: self.renderer.upload_model(&build.scene).ok(),
-            nodes: build.scene.world_matrices(),
-            lights: PointLight::all_in(&build.scene),
-        });
+/// Puts `build` on the GPU.
+fn upload(renderer: &mut Renderer, build: &Build) -> Uploaded {
+    Uploaded {
+        number: build.number,
+        model: renderer.upload_model(&build.scene).ok(),
+        nodes: build.scene.world_matrices(),
+        lights: PointLight::all_in(&build.scene),
     }
 }
 
@@ -177,7 +174,7 @@ mod tests {
     use crate::painter::{Painter, TEXTURE_FORMAT};
     use crate::{Editor, Pane};
     use edit::{Command, Document};
-    use egui::{RawInput, Rect, pos2};
+    use egui::{Event, Key, Modifiers, RawInput, Rect, pos2};
     use render::wgpu;
 
     /// Bytes per row of a copy out of a texture: wgpu's alignment.
@@ -230,21 +227,25 @@ mod tests {
 
     #[test]
     fn a_texture_view_pane_shows_the_level_where_the_camera_looks() {
-        let Some((device, queue)) = device() else {
-            return;
-        };
+        let Some(gpu) = device() else { return };
+        let (device, queue) = gpu;
         let mut document = Document::new();
         let (min, max) = ([0.0; 3], [256.0; 3]);
         document.apply(Command::AddBox { min, max }).expect("added");
-        let mut editor = Editor::with_document(document);
+        // Opened from its files, the level has no changes to ask about.
+        let mut editor = Editor::with_document(Document::open(document.level()));
         editor.set_pane(PANE, Pane::Textured);
         let ctx = egui::Context::default();
-        let input = RawInput {
-            screen_rect: Some(Rect::from_min_max(pos2(0.0, 0.0), pos2(800.0, 600.0))),
-            ..RawInput::default()
+        let frame = |editor: &mut Editor, events: Vec<Event>| {
+            let input = RawInput {
+                screen_rect: Some(Rect::from_min_max(pos2(0.0, 0.0), pos2(800.0, 600.0))),
+                events,
+                ..RawInput::default()
+            };
+            ctx.run_ui(input, |ui| editor.ui(ui))
+                .drop_without_applying_deltas();
         };
-        ctx.run_ui(input, |ui| editor.ui(ui))
-            .drop_without_applying_deltas();
+        frame(&mut editor, Vec::new());
         assert_eq!(editor.builds(), 1, "built for the pane");
         let mut painter = Painter::new(&device, TEXTURE_FORMAT);
         let mut views = TexturedViews::new(&device, &queue);
@@ -263,6 +264,20 @@ mod tests {
             "the box in the middle, the background around it"
         );
         assert!(views.textures[0].is_none(), "the Top pane needs no texture");
+        let new = Event::Key {
+            key: Key::N,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::COMMAND,
+        };
+        frame(&mut editor, vec![new]);
+        frame(&mut editor, Vec::new());
+        assert_eq!(editor.builds(), 2, "built again for the new level");
+        assert_eq!(views.draw(&editor, 1.0, &mut painter), 1);
+        let pane = views.textures[PANE].as_ref().expect("kept");
+        let centre = texel(&device, &queue, &pane.texture, w / 2, h / 2);
+        assert_eq!(centre, corner, "the empty level shows only the background");
     }
 
     #[test]

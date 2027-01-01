@@ -4,7 +4,7 @@
 
 use edit::{
     Adjustment, Axis, BrushChange, Command, Document, EditError, FaceChange, FaceRef, Hit, How,
-    MAX_UNDO_STEPS,
+    MAX_UNDO_STEPS, Side,
 };
 
 use crate::common::{add_box, add_entity, bounds, lift, ok, refused};
@@ -119,6 +119,7 @@ fn a_recording_refuses_what_it_cannot_record() {
             axis: Axis::X,
             along: Axis::Z,
             amount: 8.0,
+            fixed: Side::Lower,
         },
         Command::Paste { offset: [0.0; 3] },
         Command::ApplyTexture {
@@ -166,6 +167,7 @@ fn numbers_must_be_numbers() {
             axis: Axis::X,
             along: Axis::Z,
             amount: 0.0,
+            fixed: Side::Lower,
         },
     );
     assert_eq!(doc.undo_label().map(str::to_owned), steps);

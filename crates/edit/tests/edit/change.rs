@@ -1,6 +1,6 @@
 //! Moving, turning, scaling and shearing, with snapping (1.5, 1.6).
 
-use edit::{Axis, Command, Document, EditError, Grid, Selection};
+use edit::{Axis, Command, Document, EditError, Grid, Selection, Side};
 
 use crate::common::{add_box, add_entity, bounds, field, near, ok, refused, select};
 
@@ -185,6 +185,7 @@ fn a_shear_slants_along_one_axis() {
             axis: Axis::X,
             along: Axis::Z,
             amount: 16.0,
+            fixed: Side::Lower,
         },
     );
     assert_eq!(bounds(&doc, a), ([0.0; 3], [32.0, 16.0, 32.0]));
@@ -194,9 +195,37 @@ fn a_shear_slants_along_one_axis() {
             axis: Axis::X,
             along: Axis::X,
             amount: 1.0,
+            fixed: Side::Lower,
         },
     );
     assert!(matches!(e, EditError::Invalid(_)));
+}
+
+#[test]
+fn a_shear_can_hold_the_upper_side_and_move_the_lower() {
+    let mut doc = Document::new();
+    let a = add_box(&mut doc, [0.0; 3], [16.0, 16.0, 32.0]);
+    // The points of the faces at z = `z`.
+    let at = |doc: &Document, z: f64| -> Vec<[f64; 3]> {
+        let brush = doc.content().brush(a).expect("the box");
+        let on = |p: &[f64; 3]| (p[2] - z).abs() < f64::EPSILON;
+        let faces = brush.faces.iter().filter(|f| f.map.points.iter().all(on));
+        faces.flat_map(|f| f.map.points).collect()
+    };
+    let (bottom, top) = (at(&doc, 0.0), at(&doc, 32.0));
+    ok(
+        &mut doc,
+        Command::Shear {
+            axis: Axis::X,
+            along: Axis::Z,
+            amount: 16.0,
+            fixed: Side::Upper,
+        },
+    );
+    assert_eq!(bounds(&doc, a), ([0.0; 3], [32.0, 16.0, 32.0]));
+    let moved: Vec<[f64; 3]> = bottom.iter().map(|p| [p[0] + 16.0, p[1], p[2]]).collect();
+    assert_eq!(at(&doc, 0.0), moved, "the lower side moved");
+    assert_eq!(at(&doc, 32.0), top, "the upper side stayed");
 }
 
 #[test]

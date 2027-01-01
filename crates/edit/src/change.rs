@@ -31,6 +31,17 @@ impl Axis {
     }
 }
 
+/// One of the two sides of the selection's box along an axis.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Side {
+    /// The side with the smaller coordinate.
+    #[default]
+    Lower,
+    /// The side with the larger coordinate.
+    Upper,
+}
+
 /// What a change works on.
 pub(crate) struct Targets {
     pub(crate) brushes: Vec<BrushId>,
@@ -262,10 +273,17 @@ impl Document {
         Ok(())
     }
 
-    /// Slants the selection: positions move along `axis` by `amount` times
-    /// their distance up `along` from the box's lower side, divided by the
-    /// box's size along `along`. A locked `axis` does not change.
-    pub(crate) fn shear(&mut self, axis: Axis, along: Axis, amount: f64) -> Result<(), EditError> {
+    /// Slants the selection: the box's `fixed` side along `along` stays
+    /// in place and the other side moves by `amount` along `axis`, with
+    /// the positions between in proportion. A locked `axis` does not
+    /// change.
+    pub(crate) fn shear(
+        &mut self,
+        axis: Axis,
+        along: Axis,
+        amount: f64,
+        fixed: Side,
+    ) -> Result<(), EditError> {
         if axis == along || !amount.is_finite() {
             return Err(EditError::Invalid(
                 "a shear needs two different axes and a number".to_owned(),
@@ -277,9 +295,15 @@ impl Document {
         if self.settings.grid.locked_axes[axis.index()] || none(size) || none(amount) {
             return Ok(());
         }
+        // Distances up `along` from the upper side are negative, so its
+        // slope turns round to move the lower side by `amount`.
+        let (pivot, slope) = match fixed {
+            Side::Lower => (lo, amount / size),
+            Side::Upper => (hi, -amount / size),
+        };
         let mut m = DMat3::IDENTITY;
-        m.col_mut(along.index())[axis.index()] = amount / size;
-        self.transform(&t, &Affine::about(m, lo));
+        m.col_mut(along.index())[axis.index()] = slope;
+        self.transform(&t, &Affine::about(m, pivot));
         Ok(())
     }
 }

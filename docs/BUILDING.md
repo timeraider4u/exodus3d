@@ -44,6 +44,9 @@ cargo install --locked wasm-bindgen-cli --version 0.2.130
 scripts/ci.sh
 ```
 
+Continuous integration runs the checks in three groups side by side; `scripts/ci.sh quick`,
+`scripts/ci.sh native` or `scripts/ci.sh browser` runs one of them.
+
 The parsers also have fuzz targets, which need nightly Rust and cargo-fuzz:
 
 ```sh

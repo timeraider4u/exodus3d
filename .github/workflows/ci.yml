@@ -17,20 +17,39 @@ env:
   # xdotool; it fails instead of skipping when either is missing. winit loads
   # libxkbcommon-x11 for X11 keyboard input when the window opens.
   RUNTIME_TESTS_REQUIRE_WINDOW: 1
-  # The X server both jobs run their tests on.
+  # The X server the native checks and coverage run their tests on.
   XVFB_ARGS: -screen 0 640x480x24
 
 jobs:
-  checks:
-    name: Linux checks
+  # The checks of scripts/ci.sh, split into three jobs that run side by side.
+  quick:
+    name: Quick checks
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
 
       - name: Install Rust
         run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal \
-            --component rustfmt,clippy --target wasm32-unknown-unknown
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component rustfmt
+          rustup default "$RUST_TOOLCHAIN"
+
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+
+      - name: Formatting, file sizes, dependency rules and licences
+        run: scripts/ci.sh quick
+
+  native:
+    name: Native checks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component clippy
           rustup default "$RUST_TOOLCHAIN"
 
       - name: Install a software Vulkan driver, the ALSA headers, Xvfb, xdotool and X11 keyboard support
@@ -38,8 +57,20 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libasound2-dev xvfb xdotool libxkbcommon-x11-0
 
-      - name: Install cargo-deny
-        run: cargo install --locked cargo-deny
+      - name: Lints, tests and documentation
+        run: xvfb-run -a -s "$XVFB_ARGS" scripts/ci.sh native
+
+  browser:
+    name: Browser checks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal \
+            --component clippy --target wasm32-unknown-unknown
+          rustup default "$RUST_TOOLCHAIN"
 
       # Must match the wasm-bindgen version in Cargo.lock; scripts/web-build.sh checks.
       - name: Install wasm-bindgen-cli
@@ -47,8 +78,8 @@ jobs:
         with:
           tool: wasm-bindgen@0.2.130
 
-      - name: Run all checks
-        run: xvfb-run -a -s "$XVFB_ARGS" scripts/ci.sh
+      - name: Lints and the example game's build for browsers
+        run: scripts/ci.sh browser
 
   coverage:
     name: Coverage

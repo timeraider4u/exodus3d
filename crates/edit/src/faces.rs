@@ -21,6 +21,10 @@ pub struct FaceChange {
     /// Face flags (spec 6.6a).
     #[serde(default)]
     pub flags: Option<u32>,
+    /// The bits of `flags` that change; the others keep each face's own
+    /// value. `None` changes every bit.
+    #[serde(default)]
+    pub flags_mask: Option<u32>,
     /// The light a light face gives off.
     #[serde(default)]
     pub light: Option<i32>,
@@ -147,7 +151,8 @@ fn change_face(face: &mut Face, change: &FaceChange, lightmap_scale: f64) {
         .extras
         .get_or_insert_with(|| new_face_extras(lightmap_scale));
     if let Some(f) = change.flags {
-        e.flags = f;
+        let mask = change.flags_mask.unwrap_or(u32::MAX);
+        e.flags = (e.flags & !mask) | (f & mask);
     }
     if let Some(l) = change.light {
         e.light = l;

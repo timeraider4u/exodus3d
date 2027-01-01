@@ -1,5 +1,8 @@
 //! The level window's interface: menu, mode bar, panes and status bar.
 
+mod attributes;
+#[cfg(test)]
+mod attributes_tests;
 mod bars;
 mod drag;
 #[cfg(test)]

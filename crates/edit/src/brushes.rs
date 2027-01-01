@@ -28,9 +28,21 @@ pub struct BrushChange {
     /// Window, Empty, Cut, Clip and Hint.
     #[serde(default)]
     pub flags: Option<u32>,
+    /// The bits of `flags` that change; the others keep each brush's own
+    /// value. `None` changes every bit.
+    #[serde(default)]
+    pub flags_mask: Option<u32>,
     /// A new wall thickness for hollow brushes; values below 1 become 1.
     #[serde(default)]
     pub hull_size: Option<f64>,
+}
+
+impl BrushChange {
+    /// A brush's flags `old` after this change sets `flags`.
+    fn merged_flags(&self, old: u32, flags: u32) -> u32 {
+        let mask = self.flags_mask.unwrap_or(u32::MAX);
+        (old & !mask) | (flags & mask)
+    }
 }
 
 impl Document {
@@ -149,12 +161,18 @@ impl Document {
                 .brush(*id)
                 .map_or(Ok(()), |b| self.holder_changeable(b))?;
         }
-        if let Some(flags) = change.flags
-            && (flags & brush_flags::TYPES).count_ones() != 1
-        {
-            return Err(EditError::Invalid(format!(
-                "brush flags {flags:#x} must have exactly one type"
-            )));
+        if let Some(flags) = change.flags {
+            for id in &brushes {
+                let Some(brush) = self.content.brush(*id) else {
+                    continue;
+                };
+                let new = change.merged_flags(brush.flags, flags);
+                if (new & brush_flags::TYPES).count_ones() != 1 {
+                    return Err(EditError::Invalid(format!(
+                        "brush flags {new:#x} must have exactly one type"
+                    )));
+                }
+            }
         }
         if change.hull_size.is_some_and(|h| !h.is_finite()) {
             return Err(EditError::Invalid(
@@ -170,7 +188,7 @@ impl Document {
                 brush.name.clone_from(name);
             }
             if let Some(flags) = change.flags {
-                brush.flags = flags;
+                brush.flags = change.merged_flags(brush.flags, flags);
             }
             if let Some(hull) = change.hull_size {
                 brush.hull_size = hull.max(MIN_HULL_SIZE);

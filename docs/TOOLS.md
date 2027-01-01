@@ -96,6 +96,19 @@ stays; a shear moves by whole grid steps, and the corners do nothing. The Option
 To Grid on and off. Grid Settings there sets the grid step (1 to 32 units), the rotation snap (15 to
 90 degrees, or a typed value) and whether rotations snap.
 
+Brush Attributes in the Brush menu, or a double click on a selected brush, sets the brushes' name,
+type (Solid, Clip, Empty, Window, Hint or Cut), options (Hollow with its wall thickness, Wavy,
+Detail, Area, Flocking, Sheet) and the content names the entity definitions give. Face Attributes,
+or a double click on a selected face in face adjustment, sets the faces' flags, light, texture
+offset, draw scale, lightmap scale, angle, mip-map bias, reflectivity and transparency, flips the
+texture, and Defaults gives the values of a new face. In brush adjustment, Face Attributes works on
+every face of the selected brushes. A dialog starts from the first brush's or face's values, and
+only what is changed there goes to all of them; where they differ, a check box shows as neither on
+nor off. Enter is OK and Escape is Cancel, and each dialog's first field has the keyboard focus, so
+Tab and Space reach the rest. Reset Brush (Reset Face in face adjustment) restores the default
+texture mapping, Texture Scale sets one draw scale for the faces, Scale World grows or shrinks the
+whole level by a factor, and Show Brush centres the views on the selection. Each is one undo step.
+
 ## Example programs
 
 Each engine crate has a small program that tries it out on converted files. `<folder>` is the

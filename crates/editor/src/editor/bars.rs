@@ -1,12 +1,11 @@
 //! The window's bars: the menu, the mode bar and the command panel
 //! (`EDITOR_WORKFLOWS.md` 1.1, 1.2, 1.6).
 
-use edit::{Adjustment, Axis, Command};
+use edit::Adjustment;
 use egui::Ui;
 
 use super::Editor;
 use super::file::Action;
-use crate::gesture::view_axis;
 use crate::mode::{Mode, Tool};
 use crate::panes::{Pane, step};
 use crate::preview::TEXTURES_FOLDER;
@@ -41,15 +40,7 @@ impl Editor {
             }
         });
         ui.menu_button("Edit", |ui| self.edit_menu(ui));
-        ui.menu_button("Brush", |ui| {
-            if ui.button("Rotate 90").clicked() {
-                let axis = self.panes[self.current]
-                    .flat()
-                    .map_or(Axis::Z, |flat| view_axis(flat).0);
-                self.run(Command::Rotate90 { axis });
-                ui.close();
-            }
-        });
+        ui.menu_button("Brush", |ui| self.brush_menu(ui));
         ui.menu_button("Options", |ui| self.options_menu(ui));
         ui.menu_button("View", |ui| {
             for pane in Pane::ALL {

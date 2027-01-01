@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use edit::Document;
+use edit::{Command, Document};
 use egui::{Context, Id, Key, Modifiers};
 
 use super::Editor;
@@ -35,6 +35,12 @@ pub(super) enum Asking {
     Message(String),
     /// The Grid Settings dialog, with the settings as changed so far.
     Grid(edit::Grid),
+    /// The Brush Attributes dialog.
+    Brush(crate::attributes::BrushForm),
+    /// The Face Attributes dialog.
+    Face(crate::attributes::FaceForm),
+    /// Texture Scale or Scale World, with the number typed so far.
+    Scale(super::attributes::Scaling, f64),
 }
 
 impl Editor {
@@ -222,11 +228,12 @@ impl Editor {
                 Some(true) => {
                     let grid = grid.clone();
                     self.asking = None;
-                    self.run(edit::Command::SetGrid(grid));
+                    self.run(Command::SetGrid(grid));
                 }
                 Some(false) => self.asking = None,
                 None => {}
             },
+            Asking::Brush(_) | Asking::Face(_) | Asking::Scale(..) => self.show_attributes(ctx),
             Asking::Message(text) => {
                 let text = text.clone();
                 let modal = egui::Modal::new(Id::unique("message")).show(ctx, |ui| {

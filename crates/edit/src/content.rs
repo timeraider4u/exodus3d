@@ -178,7 +178,7 @@ pub(crate) fn default_group() -> Group {
 
 /// The properties of a new face: visible, opaque, at the level's
 /// lightmap scale.
-pub(crate) fn new_face_extras(lightmap_scale: f64) -> FaceExtras {
+pub fn new_face_extras(lightmap_scale: f64) -> FaceExtras {
     FaceExtras {
         flags: face_flags::VISIBLE,
         light: DEFAULT_FACE_LIGHT,

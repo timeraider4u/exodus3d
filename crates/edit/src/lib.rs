@@ -38,7 +38,7 @@ pub use change::{Axis, Side};
 pub use command::Command;
 pub use content::{
     Brush, BrushId, Content, DEFAULT_FACE_LIGHT, DEFAULT_GROUP, Entity, EntityId, EntityMeta, Face,
-    LevelInfo, MAX_CHANNEL, NO_NAME, WHOLE_TOLERANCE,
+    LevelInfo, MAX_CHANNEL, NO_NAME, WHOLE_TOLERANCE, new_face_extras,
 };
 pub use definitions::{
     CAMERA_DEFAULT_ANGLES, Class, ContentName, Definitions, DefinitionsError,

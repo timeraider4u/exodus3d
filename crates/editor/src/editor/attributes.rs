@@ -101,8 +101,8 @@ impl Editor {
     }
 
     /// What a double click on the selection opens: Brush Attributes in
-    /// brush adjustment (1.5), Face Attributes in face adjustment (our
-    /// own choice; the spec names no way in besides the Brush menu).
+    /// brush adjustment (1.5), Face Attributes in face adjustment (our own
+    /// choice until Q-011 in `docs/SPEC_QUESTIONS.md` is answered).
     pub(super) fn open_attributes(&mut self, brushes: bool) {
         let selection = self.document.selection();
         if brushes && !selection.brushes.is_empty() {

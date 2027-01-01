@@ -11,14 +11,12 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use brush::Level;
-
-/// The side file's suffix in place of `.map`.
-const EXTRAS_SUFFIX: &str = "extras.json";
+use brush::extras::extras_path;
 
 fn check(path: &Path) -> Result<String, String> {
     let map = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-    let extras_path = path.with_extension(EXTRAS_SUFFIX);
-    let extras = std::fs::read_to_string(&extras_path).ok();
+    let side = extras_path(path);
+    let extras = std::fs::read_to_string(&side).ok();
     let level = Level::read(&map, extras.as_deref()).map_err(|e| e.to_string())?;
     let (map_again, extras_again) = level.write();
     if map_again != map {

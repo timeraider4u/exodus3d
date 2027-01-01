@@ -10,6 +10,8 @@ pub const CLASS_KEY: &str = "classname";
 pub const NAME_KEY: &str = "%name%";
 /// The key of an entity's position.
 pub const ORIGIN_KEY: &str = "origin";
+/// The key of an entity's direction, three angles in degrees.
+pub const ANGLES_KEY: &str = "angles";
 /// The worldspawn key of the map format's version, and its value for
 /// Valve 220 maps.
 pub const MAP_VERSION: (&str, &str) = ("mapversion", "220");
@@ -18,6 +20,9 @@ pub const TEXTURE_LIB_KEY: &str = "TextureLib";
 
 /// The class of the entity that holds the world's brushes.
 pub const WORLD_CLASS: &str = "worldspawn";
+/// The class of the entity that keeps the editor's 3D view camera; it is
+/// never built into the level (spec 7.2).
+pub const CAMERA_CLASS: &str = "Camera";
 /// The class of entities that group world brushes; `migrate maps` puts
 /// brushes with other flags than plain solid into one per flag value.
 pub const GROUP_CLASS: &str = "func_group";

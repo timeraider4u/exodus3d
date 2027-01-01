@@ -6,11 +6,20 @@
 //! `f64`, so that a file read and written again is unchanged byte for byte.
 
 use std::fmt;
+use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
 /// The `format` value of every side file.
 pub const FORMAT: &str = "exodus3d map extras";
+
+/// The side file's extension, in place of the `.map`'s.
+pub const EXTRAS_EXTENSION: &str = "extras.json";
+
+/// The side file of the `.map` at `map`: `<name>.extras.json` beside it.
+pub fn extras_path(map: &std::path::Path) -> PathBuf {
+    map.with_extension(EXTRAS_EXTENSION)
+}
 
 /// The side-file version this crate reads and writes.
 pub const VERSION: u32 = 1;

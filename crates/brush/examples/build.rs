@@ -13,14 +13,12 @@ use std::process::ExitCode;
 
 use brush::Level;
 use brush::build::{BuildOptions, build};
+use brush::extras::extras_path;
 use scene::Image;
-
-/// The side file's suffix in place of `.map`.
-const EXTRAS_SUFFIX: &str = "extras.json";
 
 fn run(map: &Path, textures: &Path, out: &Path) -> Result<(), String> {
     let text = std::fs::read_to_string(map).map_err(|e| format!("{}: {e}", map.display()))?;
-    let extras = std::fs::read_to_string(map.with_extension(EXTRAS_SUFFIX)).ok();
+    let extras = std::fs::read_to_string(extras_path(map)).ok();
     let level = Level::read(&text, extras.as_deref()).map_err(|e| e.to_string())?;
     let mut load = |name: &str| {
         let path = textures.join(format!("{name}.png"));

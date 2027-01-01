@@ -16,13 +16,15 @@
 
 use std::fmt;
 
-use brush::map::keys::ORIGIN_KEY;
+use brush::map::keys::{ANGLES_KEY, CAMERA_CLASS, ORIGIN_KEY};
 use serde::{Deserialize, Serialize};
 
 /// The `format` value of every definitions file.
 pub const FORMAT: &str = "exodus3d entity definitions";
 /// The definitions version this crate reads.
 pub const VERSION: u32 = 1;
+/// The Camera entity's `angles` when nothing set them (spec 7.2).
+pub const CAMERA_DEFAULT_ANGLES: &str = "180 0 0";
 /// The largest definitions file read, in bytes.
 pub const MAX_DEFINITIONS_BYTES: usize = 4 << 20;
 
@@ -201,16 +203,21 @@ pub fn built_in() -> Vec<Class> {
                 field("color", Color, None, None),
                 field("style", Int, None, None),
                 origin(),
-                field("angles", Point, Some("0 0 0"), Some(Role::Angles)),
+                field(ANGLES_KEY, Point, Some("0 0 0"), Some(Role::Angles)),
                 field("arc", Int, Some("45"), Some(Role::Arc)),
             ],
         ),
         class("ModelOrigin", vec![origin()]),
         class(
-            "Camera",
+            CAMERA_CLASS,
             vec![
                 origin(),
-                field("angles", Point, Some("180 0 0"), Some(Role::Angles)),
+                field(
+                    ANGLES_KEY,
+                    Point,
+                    Some(CAMERA_DEFAULT_ANGLES),
+                    Some(Role::Angles),
+                ),
             ],
         ),
     ]

@@ -7,6 +7,7 @@
 //! (`harness = false`). Without a display or `xdotool` it is skipped,
 //! unless `RUNTIME_TESTS_REQUIRE_WINDOW` is set, as in CI.
 
+use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Mutex;
 use std::thread::JoinHandle;
@@ -43,6 +44,20 @@ const PAUSE: &str = "0.2";
 const TOP_PANE: usize = 0;
 /// The pane at the top right, a 3D view in a new window.
 const VIEW_PANE: usize = 1;
+/// How long `xdotool type` waits between keys, in milliseconds.
+const TYPE_DELAY: &str = "20";
+
+/// The level the file steps save and open again: a whole path, typed
+/// into the dialog's name field.
+fn level() -> PathBuf {
+    std::env::temp_dir().join(format!("editor-window-{}.map", std::process::id()))
+}
+
+/// `xdotool` arguments that type the level's path. `type` takes all the
+/// arguments after it as text, so Enter is a step of its own.
+fn type_level() -> String {
+    format!("type --delay {TYPE_DELAY} {}", level().display())
+}
 
 /// One step: what to send, and how the editor shows that it arrived.
 struct Step {
@@ -110,6 +125,43 @@ const STEPS: &[Step] = &[
         name: "right drag turns the 3D view",
         send: || drag(VIEW_PANE, RIGHT_BUTTON),
         arrived: |e, before| (e.camera().yaw - before.yaw).abs() > f64::EPSILON,
+    },
+    Step {
+        name: "Ctrl+S asks for a name",
+        send: || "key ctrl+s".to_owned(),
+        arrived: |e, _| e.is_asking(),
+    },
+    // The next step waits for this one's `xdotool` to finish typing.
+    Step {
+        name: "type the level's path",
+        send: type_level,
+        arrived: |_, _| true,
+    },
+    Step {
+        name: "Enter saves the level",
+        send: || "key Return".to_owned(),
+        arrived: |e, _| e.path() == Some(level().as_path()) && !e.is_asking(),
+    },
+    Step {
+        name: "Ctrl+N starts a new level",
+        send: || "key ctrl+n".to_owned(),
+        arrived: |e, _| e.path().is_none(),
+    },
+    Step {
+        name: "Ctrl+O asks for a level",
+        send: || "key ctrl+o".to_owned(),
+        arrived: |e, _| e.is_asking(),
+    },
+    // The next step waits for this one's `xdotool` to finish typing.
+    Step {
+        name: "type the level's path",
+        send: type_level,
+        arrived: |_, _| true,
+    },
+    Step {
+        name: "Enter opens the level",
+        send: || "key Return".to_owned(),
+        arrived: |e, _| e.path() == Some(level().as_path()) && !e.is_asking(),
     },
 ];
 
@@ -235,7 +287,11 @@ fn main() {
         return;
     }
     let mut probe = Probe::default();
-    run_watched(Editor::new(), Box::new(move |e| probe.watch(e))).expect("the editor runs");
+    let result = run_watched(Editor::new(), Box::new(move |e| probe.watch(e)));
+    for path in [level(), brush::extras::extras_path(&level())] {
+        let _ = std::fs::remove_file(path);
+    }
+    result.expect("the editor runs");
     let seen = SEEN.lock().expect("not poisoned");
     let names: Vec<&str> = STEPS.iter().map(|s| s.name).collect();
     assert_eq!(*seen, names, "every step arrived, in order");

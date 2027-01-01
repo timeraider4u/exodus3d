@@ -3,14 +3,18 @@
 //! A level window has four panes, each showing the level as a flat view
 //! (Top, Front or Side) or through a movable camera (3D Wireframe or
 //! Texture View), as `EDITOR_WORKFLOWS.md` 1.1 describes. The window only
-//! turns mouse and keys into the `edit` crate's commands; the document,
-//! its undo history and its files are that crate's.
+//! turns mouse and keys into the `edit` crate's commands; the document
+//! and its undo history are that crate's. The editor reads and writes a
+//! level's `.map` and side file, and keeps the 3D view's camera in the
+//! level's Camera entity.
 //!
 //! egui is drawn by a small painter of the editor's own, because no
 //! egui-wgpu release works with wgpu 31 yet.
 
+mod dialog;
 mod draw;
 mod editor;
+mod files;
 mod mode;
 mod outlines;
 mod painter;
@@ -19,6 +23,7 @@ mod shell;
 mod view;
 
 pub use editor::Editor;
+pub use files::{FileError, MAP_EXTENSION};
 pub use mode::Mode;
 pub use panes::{PANE_COUNT, Pane};
 pub use shell::{RunError, Watch, run, run_watched};

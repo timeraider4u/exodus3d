@@ -104,3 +104,23 @@ face that is a light source (spec 4.7, 6.6a), which is a different value.
   not a number, or not above 0) gets 300 (`DEFAULT_LIGHT` in
   `crates/migrate/src/levels/entities.rs`). The value used is kept in the
   light's `extras`.
+
+## Q-006: What the Camera entity's three angles mean (spec 7.2, EDITOR_WORKFLOWS 1.3)
+
+Spec 7.2 gives the built-in class "Camera" an `origin` and `angles` (point,
+default "180 0 0"), and EDITOR_WORKFLOWS 1.3 says the 3D view's camera is
+saved in the level as that entity. Neither says what the three numbers are.
+
+1. Which angle is which: pitch, yaw and roll, or another order?
+2. Are they degrees, and about which axes of the old editor (Y up)? Which
+   way does a positive value turn?
+3. Which view direction does the default "180 0 0" stand for?
+
+- Samples: both levels have one Camera, `Camera1`, with `origin` "0 0 0" and
+  the default angles (FN-010), so no moved camera can be compared.
+- Why it matters: a level saved by the old editor with a moved camera opens
+  looking the wrong way if the reading differs.
+- Until answered: the editor reads and writes `angles` as pitch, yaw and
+  roll in degrees in the map's axes (Z up), yaw anticlockwise from X seen
+  from above, pitch positive looking up, roll 0; the untouched default at
+  the origin counts as no camera (FN-010, `crates/editor/src/view/saved.rs`).

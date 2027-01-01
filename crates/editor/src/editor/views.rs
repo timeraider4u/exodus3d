@@ -107,7 +107,8 @@ impl Editor {
     }
 
     /// Aims every view at the whole level, or at a box around the origin
-    /// when the level is empty.
+    /// when the level is empty. The 3D views take the level's saved
+    /// camera instead, if it has one.
     fn frame_level(&mut self) {
         let boxes = self
             .document
@@ -123,7 +124,10 @@ impl Editor {
                 view.frame(rect, flat.project(lo), flat.project(hi));
             }
         }
-        self.camera.frame(lo, hi);
+        match self.saved_camera.take() {
+            Some(camera) => self.camera = camera,
+            None => self.camera.frame(lo, hi),
+        }
     }
 
     /// Centres the flat views on the selection, keeping their zoom, and

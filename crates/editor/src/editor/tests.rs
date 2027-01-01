@@ -13,7 +13,11 @@ const DRAG_STEPS: usize = 4;
 
 /// Runs one frame of the editor's interface with `events`, and returns
 /// each text it drew with where it stands.
-fn frame(editor: &mut Editor, ctx: &egui::Context, events: Vec<Event>) -> Vec<(String, Rect)> {
+pub(super) fn frame(
+    editor: &mut Editor,
+    ctx: &egui::Context,
+    events: Vec<Event>,
+) -> Vec<(String, Rect)> {
     let input = RawInput {
         screen_rect: Some(Rect::from_min_max(pos2(0.0, 0.0), pos2(800.0, 600.0))),
         events,
@@ -39,7 +43,7 @@ fn texts_in(shape: &Shape, texts: &mut Vec<(String, Rect)>) {
     }
 }
 
-fn button(pos: Pos2, button: PointerButton, pressed: bool) -> Event {
+pub(super) fn button(pos: Pos2, button: PointerButton, pressed: bool) -> Event {
     Event::PointerButton {
         pos,
         button,
@@ -49,7 +53,7 @@ fn button(pos: Pos2, button: PointerButton, pressed: bool) -> Event {
 }
 
 /// Clicks the text `label` where the editor last drew it.
-fn click(editor: &mut Editor, ctx: &egui::Context, label: &str) {
+pub(super) fn click(editor: &mut Editor, ctx: &egui::Context, label: &str) {
     let texts = frame(editor, ctx, Vec::new());
     let (_, rect) = texts
         .iter()
@@ -99,13 +103,13 @@ fn key(key: Key, modifiers: Modifiers, pressed: bool) -> Event {
     }
 }
 
-fn press(key_: Key, modifiers: Modifiers) -> Event {
+pub(super) fn press(key_: Key, modifiers: Modifiers) -> Event {
     key(key_, modifiers, true)
 }
 
 /// A level with one box from 0 to 64 and one from 200 to 264, the second
 /// selected.
-fn two_boxes() -> Document {
+pub(super) fn two_boxes() -> Document {
     let mut document = Document::new();
     for (min, max) in [([0.0; 3], [64.0; 3]), ([200.0; 3], [264.0; 3])] {
         document.apply(Command::AddBox { min, max }).expect("added");

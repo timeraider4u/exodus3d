@@ -12,10 +12,9 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use brush::Level;
+use brush::extras::extras_path;
 use edit::{Command, Document};
 
-/// The side file's suffix in place of `.map`.
-const EXTRAS_SUFFIX: &str = "extras.json";
 /// How far everything moves and back, in units: a whole grid step.
 const AWAY: f64 = 64.0;
 
@@ -25,7 +24,7 @@ fn apply(doc: &mut Document, command: Command) -> Result<(), String> {
 
 fn check(path: &Path) -> Result<String, String> {
     let map = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-    let extras = std::fs::read_to_string(path.with_extension(EXTRAS_SUFFIX)).ok();
+    let extras = std::fs::read_to_string(extras_path(path)).ok();
     let level = Level::read(&map, extras.as_deref()).map_err(|e| e.to_string())?;
     let mut doc = Document::open(level);
     let (map_again, extras_again) = doc.save().write();

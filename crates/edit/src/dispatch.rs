@@ -3,6 +3,7 @@
 
 use brush::Level;
 
+use crate::change::QUARTER_TURN;
 use crate::command::Command;
 use crate::document::{Document, EditError, Outcome};
 
@@ -63,6 +64,7 @@ impl Document {
                 degrees,
                 about,
             } => self.rotate(axis, degrees, about),
+            Command::Rotate90 { axis } => self.rotate_exactly(axis, QUARTER_TURN, None),
             Command::Scale { min, max } => self.scale_to(min, max),
             Command::Shear {
                 axis,

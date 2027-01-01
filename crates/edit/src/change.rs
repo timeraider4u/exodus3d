@@ -37,6 +37,9 @@ pub(crate) struct Targets {
     pub(crate) entities: Vec<EntityId>,
 }
 
+/// A quarter turn, in degrees: what Rotate 90 turns by.
+pub(crate) const QUARTER_TURN: f64 = 90.0;
+
 /// Whether `x` is too small to count as a change.
 fn none(x: f64) -> bool {
     x.abs() < f64::EPSILON
@@ -195,9 +198,20 @@ impl Document {
         degrees: f64,
         about: Option<V3>,
     ) -> Result<(), EditError> {
+        let degrees = self.settings.grid.snap_angle(degrees);
+        self.rotate_exactly(axis, degrees, about)
+    }
+
+    /// Turns the selection as [`Self::rotate`] does, without snapping the
+    /// angle.
+    pub(crate) fn rotate_exactly(
+        &mut self,
+        axis: Axis,
+        degrees: f64,
+        about: Option<V3>,
+    ) -> Result<(), EditError> {
         let t = self.targets()?;
         let (lo, hi) = self.bounds_of(&t).ok_or(EditError::NothingSelected)?;
-        let degrees = self.settings.grid.snap_angle(degrees);
         if !degrees.is_finite() {
             return Err(EditError::Invalid("the angle must be a number".to_owned()));
         }

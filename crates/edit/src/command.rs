@@ -126,6 +126,12 @@ pub enum Command {
         #[serde(default)]
         about: Option<V3>,
     },
+    /// Turns the selection a quarter turn about `axis` through the centre
+    /// of its box, whatever the rotation snap (Rotate 90, 1.5).
+    Rotate90 {
+        /// About which axis, counter-clockwise looking down the axis.
+        axis: Axis,
+    },
     /// Scales the selection to a new box (1.5).
     Scale {
         /// The new lower corner.
@@ -334,7 +340,7 @@ impl Command {
         match self {
             Self::BeginGroup { label } => label,
             Self::Move { .. } => "move",
-            Self::Rotate { .. } => "rotate",
+            Self::Rotate { .. } | Self::Rotate90 { .. } => "rotate",
             Self::Scale { .. } => "scale",
             Self::Shear { .. } => "shear",
             Self::Delete | Self::Cut => "delete",
@@ -351,6 +357,7 @@ impl Command {
             self,
             Self::Move { .. }
                 | Self::Rotate { .. }
+                | Self::Rotate90 { .. }
                 | Self::StopAnimating { .. }
                 | Self::CancelAnimating
                 | Self::SetGrid(_)

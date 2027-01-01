@@ -13,7 +13,7 @@ const TOP: usize = 0;
 const WIREFRAME: usize = 1;
 
 /// A window in Selection mode on `document`, laid out and framed.
-fn selecting(document: Document) -> (Editor, egui::Context) {
+pub(super) fn selecting(document: Document) -> (Editor, egui::Context) {
     let ctx = egui::Context::default();
     let mut editor = Editor::with_document(document);
     frame(&mut editor, &ctx, vec![press(Key::A, Modifiers::NONE)]);
@@ -23,7 +23,7 @@ fn selecting(document: Document) -> (Editor, egui::Context) {
 }
 
 /// Where `point` is drawn in the Top view.
-fn in_top(editor: &Editor, point: [f64; 2]) -> Pos2 {
+pub(super) fn in_top(editor: &Editor, point: [f64; 2]) -> Pos2 {
     editor
         .flat_view(Flat::Top)
         .to_screen(editor.pane_rects()[TOP], point)

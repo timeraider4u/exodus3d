@@ -6,6 +6,7 @@ use edit::{Adjustment, Command, Hit, How};
 use egui::{Color32, InputState, Key, Modifiers, Pos2, Rect, Response, Ui};
 
 use super::Editor;
+use crate::mode::Tool;
 use crate::pick::{Picked, pick_flat};
 use crate::view::Flat;
 
@@ -46,8 +47,11 @@ impl Editor {
             self.click(i, at, modifiers);
         }
         let brushes = self.document.settings().adjustment == Adjustment::Brushes;
-        if let Some(flat) = self.panes[i].flat()
+        let dragging = self.start_drag(ui, i, response);
+        if !dragging
+            && let Some(flat) = self.panes[i].flat()
             && brushes
+            && self.tool.is_none()
             && response.drag_started_by(egui::PointerButton::Primary)
             && let Some(from) = ui.input(|input| input.pointer.press_origin())
         {
@@ -58,6 +62,7 @@ impl Editor {
                 to: from,
             });
         }
+        self.follow_drag(i, response);
         let Some(rectangle) = self.rectangle.as_mut().filter(|r| r.pane == i) else {
             return;
         };
@@ -140,6 +145,9 @@ impl Editor {
             (ctrl, Key::D, Command::DeselectAll),
             (ctrl, Key::Z, Command::Undo),
             (ctrl, Key::Y, Command::Redo),
+            (ctrl, Key::X, Command::Cut),
+            (ctrl, Key::C, Command::Copy),
+            (ctrl, Key::V, Command::Paste { offset: [0.0; 3] }),
             (none, Key::ArrowRight, Command::SelectNext),
             (none, Key::ArrowLeft, Command::SelectPrevious),
             (none, Key::N, Command::MakeNewest),
@@ -152,6 +160,23 @@ impl Editor {
         }
         if input.consume_key(none, Key::PageDown) {
             self.run(Command::SetAdjustment(self.other_adjustment()));
+        }
+    }
+
+    /// The keys of the tools and of the axis locks (1.2, 1.5).
+    pub(super) fn tool_keys(&mut self, input: &mut InputState) {
+        let none = Modifiers::NONE;
+        for tool in Tool::ALL {
+            if input.consume_key(none, tool.key()) {
+                self.toggle_tool(tool);
+            }
+        }
+        for (axis, key) in [Key::X, Key::Y, Key::Z].into_iter().enumerate() {
+            if input.consume_key(none, key) {
+                let mut grid = self.document.settings().grid.clone();
+                grid.locked_axes[axis] = !grid.locked_axes[axis];
+                self.run(Command::SetGrid(grid));
+            }
         }
     }
 
@@ -184,6 +209,10 @@ impl Editor {
         let redo_text = redo.as_deref().unwrap_or("Redo (Ctrl+Y)");
         item(ui, redo.is_some(), redo_text, Command::Redo);
         ui.separator();
+        item(ui, true, "Cut (Ctrl+X)", Command::Cut);
+        item(ui, true, "Copy (Ctrl+C)", Command::Copy);
+        let paste = Command::Paste { offset: [0.0; 3] };
+        item(ui, true, "Paste (Ctrl+V)", paste);
         item(ui, true, "Delete (Delete)", Command::Delete);
         item(ui, true, "Select All (Ctrl+A)", Command::SelectAll);
         item(ui, true, "Deselect All (Ctrl+D)", Command::DeselectAll);

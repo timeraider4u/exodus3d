@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use editor::{Editor, Flat, Mode, PANE_COUNT, Tab, Tool};
 
-use super::{PANE, PANE_RIGHT, TAB, WINDOW};
+use super::{BOX_SIDE, BOX_SIDE_RIGHT, PANE, PANE_RIGHT, TAB, WINDOW};
 
 /// The size the resize step changes the window to: small enough for CI's
 /// 640×480 screen, so that the click after it lands inside the window.
@@ -155,6 +155,43 @@ pub(super) const STEPS: &[Step] = &[
         send: || "key m".to_owned(),
         arrived: |e, _| e.tool().is_none(),
     },
+    // The box fills more than the Top pane since the window shrank:
+    // zoom out, so that its sides are inside. The Top view is current
+    // since the move's drag.
+    Step {
+        name: "number pad minus zooms the Top view out until the box fits",
+        send: || "key KP_Subtract KP_Subtract KP_Subtract".to_owned(),
+        arrived: |e, _| {
+            let width = f64::from(e.pane_rects()[TOP_PANE].width());
+            e.flat_view(Flat::Top).zoom * BOX_SIZE < width
+        },
+    },
+    Step {
+        name: "L takes up the Scale tool",
+        send: || "key l".to_owned(),
+        arrived: |e, _| e.tool() == Some(Tool::Scale),
+    },
+    Step {
+        name: "a left drag on the box's right side widens it",
+        send: || {
+            format!(
+                "mousemove --window {WINDOW} {BOX_SIDE}{TOP_PANE}}} mousedown {LEFT_BUTTON} \
+                 sleep {PAUSE} mousemove --window {WINDOW} {BOX_SIDE_RIGHT}{TOP_PANE}}} \
+                 sleep {PAUSE} mouseup {LEFT_BUTTON}"
+            )
+        },
+        arrived: |e, _| box_max_x(e) > BOX_SIZE,
+    },
+    Step {
+        name: "Ctrl+Z narrows it again",
+        send: || "key ctrl+z".to_owned(),
+        arrived: |e, _| box_max_x(e) == BOX_SIZE,
+    },
+    Step {
+        name: "L puts the tool away",
+        send: || "key l".to_owned(),
+        arrived: |e, _| e.tool().is_none(),
+    },
     Step {
         name: "C switches back to Camera mode",
         send: || "key c".to_owned(),
@@ -228,11 +265,21 @@ fn drag(pane: usize, button: u8) -> String {
     )
 }
 
-/// Where the box starts along X; it starts at 0.
-fn box_min_x(editor: &Editor) -> f64 {
+/// The box's lower and upper corners, or NaN without a box.
+fn box_bounds(editor: &Editor) -> ([f64; 3], [f64; 3]) {
     let mut brushes = editor.document().content().brushes();
     brushes
         .next()
         .and_then(|(_, b)| b.bounds())
-        .map_or(f64::NAN, |(lo, _)| lo[0])
+        .unwrap_or(([f64::NAN; 3], [f64::NAN; 3]))
+}
+
+/// Where the box starts along X; it starts at 0.
+fn box_min_x(editor: &Editor) -> f64 {
+    box_bounds(editor).0[0]
+}
+
+/// Where the box ends along X; it ends at [`BOX_SIZE`].
+fn box_max_x(editor: &Editor) -> f64 {
+    box_bounds(editor).1[0]
 }

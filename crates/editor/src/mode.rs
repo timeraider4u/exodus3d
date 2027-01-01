@@ -59,17 +59,23 @@ mod tests {
 pub enum Tool {
     /// Left drag moves, right drag turns.
     MoveRotate,
+    /// A left drag on a side or corner of the selection's box resizes it.
+    Scale,
+    /// A left drag on an edge of the selection's box slants it.
+    Shear,
 }
 
 impl Tool {
     /// Every tool, in the order the mode bar shows them.
-    pub const ALL: [Self; 1] = [Self::MoveRotate];
+    pub const ALL: [Self; 3] = [Self::MoveRotate, Self::Scale, Self::Shear];
 
     /// The name the designer sees.
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
             Self::MoveRotate => "Move/Rotate",
+            Self::Scale => "Scale",
+            Self::Shear => "Shear",
         }
     }
 
@@ -78,6 +84,24 @@ impl Tool {
     pub fn key(self) -> Key {
         match self {
             Self::MoveRotate => Key::M,
+            Self::Scale => Key::L,
+            Self::Shear => Key::R,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tool_tests {
+    use super::{Mode, Tool};
+
+    #[test]
+    fn each_tool_has_its_own_name_and_a_key_no_mode_uses() {
+        for (i, a) in Tool::ALL.iter().enumerate() {
+            for b in &Tool::ALL[i + 1..] {
+                assert_ne!(a.label(), b.label());
+                assert_ne!(a.key(), b.key());
+            }
+            assert!(Mode::ALL.iter().all(|m| m.key() != a.key()));
         }
     }
 }

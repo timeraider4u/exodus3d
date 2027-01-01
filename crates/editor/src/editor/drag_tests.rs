@@ -11,7 +11,7 @@ const DRAG_STEPS: usize = 4;
 
 /// Drags from `from` to `to` with `pressed` held and `modifiers` down,
 /// checking the preview on the way, and returns it as it was last drawn.
-fn drag(
+pub(super) fn drag(
     editor: &mut Editor,
     ctx: &egui::Context,
     (from, to): (Pos2, Pos2),
@@ -31,12 +31,12 @@ fn drag(
     preview
 }
 
-fn key(editor: &mut Editor, ctx: &egui::Context, key: Key, modifiers: Modifiers) {
+pub(super) fn key(editor: &mut Editor, ctx: &egui::Context, key: Key, modifiers: Modifiers) {
     frame(editor, ctx, vec![press(key, modifiers)]);
 }
 
 /// The box of the last brush, the one [`two_boxes`] selects.
-fn last_box(editor: &Editor) -> ([f64; 3], [f64; 3]) {
+pub(super) fn last_box(editor: &Editor) -> ([f64; 3], [f64; 3]) {
     let (_, brush) = editor.document().content().brushes().last().expect("a box");
     brush.bounds().expect("a solid")
 }

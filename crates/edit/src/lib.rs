@@ -34,7 +34,7 @@ mod transform;
 
 pub use animate::{SAME_TIME, key_times};
 pub use brushes::BrushChange;
-pub use change::Axis;
+pub use change::{Axis, Side};
 pub use command::Command;
 pub use content::{
     Brush, BrushId, Content, DEFAULT_FACE_LIGHT, DEFAULT_GROUP, Entity, EntityId, EntityMeta, Face,

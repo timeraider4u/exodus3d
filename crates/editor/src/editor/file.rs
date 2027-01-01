@@ -33,6 +33,8 @@ pub(super) enum Asking {
     File(FileDialog, Option<Action>),
     /// A message the designer closes.
     Message(String),
+    /// The Grid Settings dialog, with the settings as changed so far.
+    Grid(edit::Grid),
 }
 
 impl Editor {
@@ -216,6 +218,15 @@ impl Editor {
                     None => {}
                 }
             }
+            Asking::Grid(grid) => match super::grid::settings_dialog(ctx, grid) {
+                Some(true) => {
+                    let grid = grid.clone();
+                    self.asking = None;
+                    self.run(edit::Command::SetGrid(grid));
+                }
+                Some(false) => self.asking = None,
+                None => {}
+            },
             Asking::Message(text) => {
                 let text = text.clone();
                 let modal = egui::Modal::new(Id::unique("message")).show(ctx, |ui| {

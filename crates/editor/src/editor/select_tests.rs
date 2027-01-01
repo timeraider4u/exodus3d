@@ -8,7 +8,7 @@ use egui::{Event, Key, Modifiers, PointerButton, Pos2};
 /// The steps a test drag moves in, one frame each.
 const DRAG_STEPS: usize = 4;
 /// The Top view's pane in a new window.
-const TOP: usize = 0;
+pub(super) const TOP: usize = 0;
 /// The 3D view's pane in a new window.
 const WIREFRAME: usize = 1;
 

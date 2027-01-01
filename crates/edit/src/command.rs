@@ -7,7 +7,7 @@ use brush::geometry::V3;
 use serde::{Deserialize, Serialize};
 
 use crate::brushes::BrushChange;
-use crate::change::Axis;
+use crate::change::{Axis, Side};
 use crate::content::{BrushId, EntityId};
 use crate::faces::FaceChange;
 use crate::groups::GroupChange;
@@ -145,8 +145,11 @@ pub enum Command {
         axis: Axis,
         /// The axis the move grows along.
         along: Axis,
-        /// How far the far side moves.
+        /// How far the side that is not fixed moves.
         amount: f64,
+        /// The side along `along` that stays in place.
+        #[serde(default)]
+        fixed: Side,
     },
     /// Scales the whole level (1.5).
     ScaleWorld {

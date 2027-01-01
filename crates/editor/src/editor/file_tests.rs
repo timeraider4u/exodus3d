@@ -7,10 +7,10 @@ use std::path::{Path, PathBuf};
 use brush::extras::extras_path;
 use brush::map::keys::CAMERA_CLASS;
 use edit::Command;
-use egui::{Event, Key, Modifiers};
+use egui::{Event, Key, Modifiers, PointerButton};
 
 use super::Editor;
-use super::tests::{click, frame, press, two_boxes};
+use super::tests::{button, click, frame, press, two_boxes};
 use crate::files::read_level;
 use crate::mode::Mode;
 use crate::view::Camera;
@@ -173,5 +173,86 @@ fn a_file_that_cannot_be_read_or_written_is_reported() {
     save_as(&mut editor, &ctx, &dir.join("no").join("room"));
     assert!(editor.is_asking(), "the failed save is reported");
     assert_eq!(editor.path(), None);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+/// Whether the editor draws the text `label` after two frames: a new
+/// window's first frame only measures it.
+fn shows(editor: &mut Editor, ctx: &egui::Context, label: &str) -> bool {
+    frame(editor, ctx, Vec::new());
+    let texts = frame(editor, ctx, Vec::new());
+    texts.iter().any(|(t, _)| t.contains(label))
+}
+
+/// Frames of egui's assumed 1/60 s that put more than its 0.3 s
+/// double-click time after earlier clicks, so that they do not make a
+/// double click a triple one.
+const CLICK_GAP_FRAMES: usize = 20;
+
+/// Clicks `label` twice in a row, one frame for each press and release.
+fn double_click(editor: &mut Editor, ctx: &egui::Context, label: &str) {
+    for _ in 0..CLICK_GAP_FRAMES {
+        frame(editor, ctx, Vec::new());
+    }
+    let texts = frame(editor, ctx, Vec::new());
+    let (_, rect) = texts.iter().find(|(t, _)| t == label).expect("shown");
+    let at = rect.center();
+    let primary = PointerButton::Primary;
+    frame(editor, ctx, vec![Event::PointerMoved(at)]);
+    for pressed in [true, false, true, false] {
+        frame(editor, ctx, vec![button(at, primary, pressed)]);
+    }
+    frame(editor, ctx, Vec::new());
+}
+
+#[test]
+fn the_dialog_moves_through_folders_and_opens_a_level_by_double_click() {
+    let ctx = egui::Context::default();
+    let dir = folder("clicks");
+    fs::create_dir(dir.join("sub")).unwrap();
+    let room = dir.join("sub").join("room.map");
+    crate::files::write_level(&room, &two_boxes().level()).unwrap();
+    let mut editor = Editor::new();
+    editor.path = Some(dir.join("start.map"));
+    click(&mut editor, &ctx, "File");
+    click(&mut editor, &ctx, "Save As...");
+    assert!(shows(&mut editor, &ctx, &dir.display().to_string()));
+    click(&mut editor, &ctx, "\u{1f4c1} sub");
+    assert!(
+        shows(&mut editor, &ctx, "room.map"),
+        "the subfolder is shown"
+    );
+    click(&mut editor, &ctx, "Up");
+    assert!(
+        !shows(&mut editor, &ctx, "room.map"),
+        "back in the start folder"
+    );
+    frame(&mut editor, &ctx, vec![press(Key::Escape, Modifiers::NONE)]);
+    command(&mut editor, Key::O, &ctx);
+    enter_name(&mut editor, &ctx, "sub");
+    assert!(editor.is_asking(), "a folder's name enters it");
+    // Its first click picks the name, the second opens the level.
+    double_click(&mut editor, &ctx, "room.map");
+    assert_eq!(editor.path(), Some(room.as_path()), "a double click opens");
+    assert_eq!(editor.document().content().brushes().count(), 2);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn the_menu_saves_to_the_levels_file_and_the_dialog_reports_a_missing_folder() {
+    let ctx = egui::Context::default();
+    let dir = folder("menu");
+    let mut editor = Editor::with_document(two_boxes());
+    editor.path = Some(dir.join("room.map"));
+    click(&mut editor, &ctx, "File");
+    click(&mut editor, &ctx, "Save (Ctrl+S)");
+    assert!(dir.join("room.map").is_file() && !editor.document().is_modified());
+    editor.path = Some(dir.join("gone").join("room.map"));
+    click(&mut editor, &ctx, "File");
+    click(&mut editor, &ctx, "Save As...");
+    assert!(
+        shows(&mut editor, &ctx, "gone:"),
+        "it says the folder is missing"
+    );
     fs::remove_dir_all(dir).unwrap();
 }

@@ -43,7 +43,7 @@ fn texts_in(shape: &Shape, texts: &mut Vec<(String, Rect)>) {
     }
 }
 
-fn button(pos: Pos2, button: PointerButton, pressed: bool) -> Event {
+pub(super) fn button(pos: Pos2, button: PointerButton, pressed: bool) -> Event {
     Event::PointerButton {
         pos,
         button,

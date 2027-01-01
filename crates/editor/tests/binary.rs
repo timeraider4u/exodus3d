@@ -16,3 +16,17 @@ fn without_a_display_the_editor_says_why_and_fails() {
     assert!(err.starts_with("error: "), "it says why: {err}");
     assert!(err.contains("window"), "it names the window: {err}");
 }
+
+#[test]
+fn a_level_named_on_the_command_line_is_read_before_the_window_opens() {
+    let out = Command::new(env!("CARGO_BIN_EXE_editor"))
+        .arg("no-such-level.map")
+        .env_remove("DISPLAY")
+        .env_remove("WAYLAND_DISPLAY")
+        .env_remove("WAYLAND_SOCKET")
+        .output()
+        .expect("the editor starts");
+    assert!(!out.status.success(), "without a display it still fails");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("window"), "the window is what failed: {err}");
+}

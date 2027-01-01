@@ -109,7 +109,7 @@ mod tests {
     use std::fs;
     use std::path::{Path, PathBuf};
 
-    use brush::extras::extras_path;
+    use brush::extras::{MAX_EXTRAS_BYTES, extras_path};
     use edit::Document;
 
     use super::{FileError, read_level, with_map_extension, write_level};
@@ -163,10 +163,16 @@ mod tests {
                 .to_string()
                 .starts_with(&missing.display().to_string())
         );
+        // A file where a folder should be: an error, not a missing file.
+        let plain = dir.join("plain");
+        fs::write(&plain, "").unwrap();
+        let error = read_level(&plain.join("room.map")).unwrap_err();
+        assert!(matches!(error, FileError::Io(..)), "{error}");
         let broken = dir.join("broken.map");
         fs::write(&broken, "{ not a map").unwrap();
         let error = read_level(&broken).unwrap_err();
         assert!(matches!(error, FileError::Level(..)), "{error}");
+        assert!(error.to_string().contains("the .map file"), "{error}");
         fs::remove_dir_all(dir).unwrap();
     }
 
@@ -181,8 +187,20 @@ mod tests {
 
     #[test]
     fn too_large_files_are_not_read() {
-        let error = FileError::TooLarge(PathBuf::from("a.map"), 3);
-        assert_eq!(error.to_string(), "a.map: larger than 3 bytes");
+        let dir = folder("large");
+        let path = dir.join("room.map");
+        write_level(&path, &Document::new().level()).unwrap();
+        // A sparse file: large, but it takes no room on the disk.
+        let side = fs::File::create(extras_path(&path)).unwrap();
+        side.set_len(MAX_EXTRAS_BYTES as u64 + 1).unwrap();
+        let error = read_level(&path).unwrap_err();
+        assert!(matches!(error, FileError::TooLarge(..)), "{error}");
+        assert!(
+            error
+                .to_string()
+                .ends_with(&format!("larger than {MAX_EXTRAS_BYTES} bytes"))
+        );
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

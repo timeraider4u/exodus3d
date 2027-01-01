@@ -26,9 +26,37 @@ enum Kind {
     Copy,
     /// Turns the selection about its centre (right drag with Move/Rotate).
     Turn { centre: V3 },
-    /// Sets the field of one entity that has this role (right drag with
-    /// Move/Rotate, with Shift for the arc, Ctrl for the radius).
-    Entity { id: EntityId, role: Role },
+    /// Sets a field of one entity (right drag with Move/Rotate, with
+    /// Shift for the arc, Ctrl for the radius).
+    Entity { id: EntityId, setting: Setting },
+}
+
+/// Which field of an entity a right drag sets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Setting {
+    Angle,
+    Arc,
+    Radius,
+}
+
+impl Setting {
+    /// The role of the class's field that it sets.
+    fn role(self) -> Role {
+        match self {
+            Self::Angle => Role::Angles,
+            Self::Arc => Role::Arc,
+            Self::Radius => Role::Radius,
+        }
+    }
+
+    /// What the designer calls it.
+    fn name(self) -> &'static str {
+        match self {
+            Self::Angle => "angle",
+            Self::Arc => "arc",
+            Self::Radius => "radius",
+        }
+    }
 }
 
 /// A drag of the selection, in the view's plane, in units.
@@ -89,17 +117,17 @@ impl Editor {
             .then(|| selection.entities.first().copied())
             .flatten();
         if let Some(id) = single {
-            let role = if modifiers.shift {
-                Role::Arc
+            let setting = if modifiers.shift {
+                Setting::Arc
             } else if modifiers.command {
-                Role::Radius
+                Setting::Radius
             } else {
-                Role::Angles
+                Setting::Angle
             };
-            if self.entity_field(id, role).is_some() {
-                return Some(Kind::Entity { id, role });
+            if self.entity_field(id, setting).is_some() {
+                return Some(Kind::Entity { id, setting });
             }
-            self.note = Some(format!("this entity has no {}", role_name(role)));
+            self.note = Some(format!("this entity has no {}", setting.name()));
             return None;
         }
         let (lo, hi) = self.selection_box(false)?;
@@ -117,9 +145,8 @@ impl Editor {
         let Some(drag) = self.drag.as_mut().filter(|d| d.pane == i) else {
             return;
         };
-        if let Some(at) = response.interact_pointer_pos() {
-            drag.to = view.to_world(rect, at);
-        }
+        let at = response.interact_pointer_pos();
+        drag.to = at.map_or(drag.to, |at| view.to_world(rect, at));
         if response.drag_stopped() {
             let drag = *drag;
             self.drag = None;
@@ -144,8 +171,8 @@ impl Editor {
                     about: Some(centre),
                 })
             }
-            Kind::Entity { id, role } => {
-                let (key, value) = self.entity_value(drag, id, role)?;
+            Kind::Entity { id, setting } => {
+                let (key, value) = self.entity_value(drag, id, setting)?;
                 Some(Command::SetField { key, value })
             }
         }
@@ -184,31 +211,36 @@ impl Editor {
     /// field and the value it will get.
     pub(super) fn drag_note(&self) -> Option<String> {
         let drag = self.drag.as_ref()?;
-        let Kind::Entity { id, role } = drag.kind else {
+        let Kind::Entity { id, setting } = drag.kind else {
             return None;
         };
-        let (key, value) = self.entity_value(drag, id, role)?;
+        let (key, value) = self.entity_value(drag, id, setting)?;
         Some(format!("{key} {value}"))
     }
 
-    /// The field of entity `id` that has `role`, from its class.
-    fn entity_field(&self, id: EntityId, role: Role) -> Option<&Field> {
+    /// The field of entity `id` that `setting` sets, from its class.
+    fn entity_field(&self, id: EntityId, setting: Setting) -> Option<&Field> {
         let entity = self.document.content().entity(id)?;
         let class = self.document.definitions().class(entity.classname())?;
-        class.fields.iter().find(|f| f.role == Some(role))
+        class.fields.iter().find(|f| f.role == Some(setting.role()))
     }
 
     /// The key and new value that a drag gives entity `id`'s field: the
     /// angle about the view's axis turns by the angle swept about the
     /// entity, the arc opens by it, and the radius reaches the pointer.
-    fn entity_value(&self, drag: &Drag, id: EntityId, role: Role) -> Option<(String, String)> {
-        let field = self.entity_field(id, role)?;
+    fn entity_value(
+        &self,
+        drag: &Drag,
+        id: EntityId,
+        setting: Setting,
+    ) -> Option<(String, String)> {
+        let field = self.entity_field(id, setting)?;
         let entity = self.document.content().entity(id)?;
         let at = drag.flat.project(self.document.origin_of(entity)?);
         let current = entity.get(&field.name).or(field.default.as_deref());
         let sweep = swept(at, drag.from, drag.to);
-        let value = match role {
-            Role::Angles => {
+        let value = match setting {
+            Setting::Angle => {
                 let mut angles = current.and_then(parse_point).unwrap_or([0.0; 3]);
                 let (axis, degrees) = turn_in_view(drag.flat, sweep);
                 let degrees = self.document.settings().grid.snap_angle(degrees);
@@ -216,15 +248,14 @@ impl Editor {
                 *a = (*a + degrees).rem_euclid(FULL_TURN);
                 angles.map(number).join(" ")
             }
-            Role::Arc => {
+            Setting::Arc => {
                 let arc = current.and_then(|c| c.trim().parse::<f64>().ok());
                 number((arc.unwrap_or(0.0) + sweep).clamp(0.0, FULL_TURN).round())
             }
-            Role::Radius => {
+            Setting::Radius => {
                 let reach = (drag.to[0] - at[0]).hypot(drag.to[1] - at[1]);
                 number(reach.round())
             }
-            Role::Origin => return None,
         };
         Some((field.name.clone(), value))
     }
@@ -248,16 +279,6 @@ impl Editor {
             .filter_map(|e| self.document.origin_of(e))
             .map(|p| (p, p));
         super::views::union(brushes.chain(entities))
-    }
-}
-
-/// What the designer calls a field with `role`.
-fn role_name(role: Role) -> &'static str {
-    match role {
-        Role::Origin => "position",
-        Role::Angles => "angle",
-        Role::Arc => "arc",
-        Role::Radius => "radius",
     }
 }
 

@@ -301,4 +301,16 @@ fn the_status_bar_shows_the_value_being_dragged_and_a_missing_field() {
             .iter()
             .any(|(t, _)| t.contains(", this entity has no arc"))
     );
+    for (modifiers, name) in [(Modifiers::NONE, "angle"), (Modifiers::COMMAND, "radius")] {
+        drag(
+            &mut editor,
+            &ctx,
+            (at, to),
+            PointerButton::Secondary,
+            modifiers,
+        );
+        let texts = frame(&mut editor, &ctx, Vec::new());
+        let note = format!(", this entity has no {name}");
+        assert!(texts.iter().any(|(t, _)| t.contains(&note)), "{name}");
+    }
 }

@@ -222,3 +222,31 @@ fn ctrl_r_centres_on_a_selected_entity() {
     frame(&mut editor, &ctx, vec![press(Key::R, Modifiers::COMMAND)]);
     assert_eq!(editor.flat_view(Flat::Top).centre, [500.0, -40.0]);
 }
+
+#[test]
+fn a_click_picks_an_entity_in_either_view_and_nothing_deselects() {
+    let mut document = two_boxes();
+    let light = Command::AddEntity {
+        class: "light".to_owned(),
+        at: [132.0, 132.0, 132.0],
+    };
+    document.apply(light).expect("placed");
+    let (mut editor, ctx) = selecting(document);
+    let entity = *editor
+        .document()
+        .selection()
+        .entities
+        .first()
+        .expect("the new light is selected");
+    frame(&mut editor, &ctx, vec![press(Key::D, Modifiers::COMMAND)]);
+    let at = in_top(&editor, [132.0, 132.0]);
+    click_at(&mut editor, &ctx, at, Modifiers::NONE);
+    assert!(editor.document().selection().entities.contains(&entity));
+    frame(&mut editor, &ctx, vec![press(Key::D, Modifiers::COMMAND)]);
+    let at = in_3d(&editor, [132.0; 3]);
+    click_at(&mut editor, &ctx, at, Modifiers::NONE);
+    assert!(editor.document().selection().entities.contains(&entity));
+    let sky = editor.pane_rects()[WIREFRAME].left_top() + egui::vec2(2.0, 2.0);
+    click_at(&mut editor, &ctx, sky, Modifiers::NONE);
+    assert!(editor.document().selection().is_empty(), "nothing hit");
+}

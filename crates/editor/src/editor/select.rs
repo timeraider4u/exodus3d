@@ -7,6 +7,7 @@ use egui::{Color32, InputState, Key, Modifiers, Pos2, Rect, Response, Ui};
 
 use super::Editor;
 use crate::pick::{Picked, pick_flat};
+use crate::view::Flat;
 
 /// How far from the pointer a click in a flat view still picks an edge
 /// or an entity, in points.
@@ -18,6 +19,7 @@ pub(super) const RECTANGLE: Color32 = Color32::from_rgb(255, 255, 120);
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Rectangle {
     pub(super) pane: usize,
+    flat: Flat,
     pub(super) from: Pos2,
     pub(super) to: Pos2,
 }
@@ -44,13 +46,14 @@ impl Editor {
             self.click(i, at, modifiers);
         }
         let brushes = self.document.settings().adjustment == Adjustment::Brushes;
-        if self.panes[i].flat().is_some()
+        if let Some(flat) = self.panes[i].flat()
             && brushes
             && response.drag_started_by(egui::PointerButton::Primary)
             && let Some(from) = ui.input(|input| input.pointer.press_origin())
         {
             self.rectangle = Some(Rectangle {
                 pane: i,
+                flat,
                 from,
                 to: from,
             });
@@ -58,9 +61,7 @@ impl Editor {
         let Some(rectangle) = self.rectangle.as_mut().filter(|r| r.pane == i) else {
             return;
         };
-        if let Some(to) = response.interact_pointer_pos() {
-            rectangle.to = to;
-        }
+        rectangle.to = response.interact_pointer_pos().unwrap_or(rectangle.to);
         if response.drag_stopped() {
             let rectangle = *rectangle;
             self.rectangle = None;
@@ -115,9 +116,7 @@ impl Editor {
     /// Selects what lies wholly inside `rectangle`, at any depth; with
     /// `add`, it is added to the selection.
     fn select_rectangle(&mut self, rectangle: Rectangle, add: bool) {
-        let Some(flat) = self.panes[rectangle.pane].flat() else {
-            return;
-        };
+        let flat = rectangle.flat;
         let rect = self.rects[rectangle.pane];
         let view = self.flat_views[flat.index()];
         let a = view.to_world(rect, rectangle.from);

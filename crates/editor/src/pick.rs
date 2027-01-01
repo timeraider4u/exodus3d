@@ -166,4 +166,31 @@ mod tests {
         assert!((to_segment([5.0, 4.0], [0.0, 0.0], [2.0, 0.0]) - 5.0).abs() < 1e-12);
         assert!((to_segment([3.0, 4.0], [0.0, 0.0], [0.0, 0.0]) - 5.0).abs() < 1e-12);
     }
+
+    #[test]
+    fn hidden_brushes_and_farther_items_are_passed_over() {
+        let (mut document, _) = level();
+        let near_edge = Command::AddEntity {
+            class: "light".to_owned(),
+            at: [250.0, 250.0, 250.0],
+        };
+        document.apply(near_edge).expect("placed");
+        let mut outlines = Outlines::default();
+        outlines.update(document.content());
+        let picked = pick_flat(&document, &outlines, Flat::Top, [253.0, 253.0], 1.0);
+        let (_, large) = document.content().brushes().next().expect("a brush");
+        assert_eq!(picked, Some(Picked::Brush(large.id)), "its edge is nearer");
+        let hide = edit::GroupChange {
+            visible: Some(false),
+            ..edit::GroupChange::default()
+        };
+        document
+            .apply(Command::EditGroup {
+                id: 0,
+                change: hide,
+            })
+            .expect("hidden");
+        let picked = pick_flat(&document, &outlines, Flat::Top, [48.0, 48.0], 1.0);
+        assert_eq!(picked, None, "the whole group is hidden");
+    }
 }

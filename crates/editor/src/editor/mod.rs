@@ -7,6 +7,9 @@ mod drag_tests;
 mod file;
 #[cfg(test)]
 mod file_tests;
+mod grid;
+#[cfg(test)]
+mod handles_tests;
 #[cfg(test)]
 mod preview_tests;
 mod select;

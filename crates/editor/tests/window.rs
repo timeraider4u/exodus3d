@@ -37,27 +37,73 @@ pub(crate) const PANE_RIGHT: &str = "{right of pane ";
 /// Stands for the centre of the command panel's tab N, when followed by
 /// N and `}`.
 pub(crate) const TAB: &str = "{tab ";
+/// Stands for the middle of the box's right side in flat pane N, when
+/// followed by N and `}`: where a Scale drag takes hold of that side.
+pub(crate) const BOX_SIDE: &str = "{box side in pane ";
+/// Stands for a point [`DRAG`] pixels right of [`BOX_SIDE`], when
+/// followed by the pane's number and `}`.
+pub(crate) const BOX_SIDE_RIGHT: &str = "{right of box side in pane ";
 /// How far the drag steps move the mouse, in pixels.
 const DRAG: i32 = 60;
 /// The pane at the bottom left, a Texture View in this test: no step
 /// uses it, so every frame draws a quick build into it.
 const TEXTURED_PANE: usize = 2;
 
-/// `text` with each pane and tab placeholder replaced by its point in
-/// pixels.
-fn place(text: &str, centres: &[(f32, f32)], tabs: &[(f32, f32)]) -> String {
+/// Points in pixels that a step's placeholders stand for.
+struct Points {
+    panes: Vec<(f32, f32)>,
+    tabs: Vec<(f32, f32)>,
+    /// The box's right side in each flat pane.
+    sides: Vec<Option<(f32, f32)>>,
+}
+
+/// `text` with each placeholder replaced by its point in pixels.
+fn place(text: &str, points: &Points) -> String {
     let mut out = text.to_owned();
-    for (i, &(x, y)) in tabs.iter().enumerate() {
+    for (i, &(x, y)) in points.tabs.iter().enumerate() {
         let (x, y) = (x as i32, y as i32);
         out = out.replace(&format!("{TAB}{i}}}"), &format!("{x} {y}"));
     }
-    for (i, &(x, y)) in centres.iter().enumerate() {
+    for (i, &(x, y)) in points.panes.iter().enumerate() {
         let (x, y) = (x as i32, y as i32);
         out = out.replace(&format!("{PANE}{i}}}"), &format!("{x} {y}"));
         let right = x + DRAG;
         out = out.replace(&format!("{PANE_RIGHT}{i}}}"), &format!("{right} {y}"));
     }
+    for (i, side) in points.sides.iter().enumerate() {
+        if let Some((x, y)) = side {
+            let (x, y) = (*x as i32, *y as i32);
+            out = out.replace(&format!("{BOX_SIDE}{i}}}"), &format!("{x} {y}"));
+            let right = x + DRAG;
+            out = out.replace(&format!("{BOX_SIDE_RIGHT}{i}}}"), &format!("{right} {y}"));
+        }
+    }
     out
+}
+
+/// The middle of the box's right side in each flat pane, in pixels.
+fn box_sides(editor: &Editor) -> Vec<Option<(f32, f32)>> {
+    let bounds = editor
+        .document()
+        .content()
+        .brushes()
+        .next()
+        .and_then(|(_, b)| b.bounds());
+    let rects = editor.pane_rects();
+    editor
+        .panes()
+        .iter()
+        .zip(rects)
+        .map(|(pane, rect)| {
+            let flat = pane.flat()?;
+            let (lo, hi) = bounds?;
+            let (lo, hi) = (flat.project(lo), flat.project(hi));
+            let at = editor
+                .flat_view(flat)
+                .to_screen(rect, [hi[0], (lo[1] + hi[1]) * 0.5]);
+            Some((at.x, at.y))
+        })
+        .collect()
 }
 
 /// Runs `xdotool` and returns the first line it printed.
@@ -116,13 +162,13 @@ impl Probe {
             .window
             .get_or_insert_with(|| xdotool(&["search", "--name", TITLE]));
         let rects = editor.pane_rects();
-        let centres: Vec<(f32, f32)> = rects.iter().map(|r| (r.center().x, r.center().y)).collect();
-        let tabs: Vec<(f32, f32)> = editor
-            .tab_rects()
-            .iter()
-            .map(|r| (r.center().x, r.center().y))
-            .collect();
-        let send = place(&(step.send)(), &centres, &tabs);
+        let centre = |r: &egui::Rect| (r.center().x, r.center().y);
+        let points = Points {
+            panes: rects.iter().map(centre).collect(),
+            tabs: editor.tab_rects().iter().map(centre).collect(),
+            sides: box_sides(editor),
+        };
+        let send = place(&(step.send)(), &points);
         let args: Vec<String> = send
             .split_whitespace()
             .map(|a| {

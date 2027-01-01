@@ -1,5 +1,6 @@
 //! What a drag with the Move/Rotate tool does, worked out from where it
-//! started and where the pointer is (`EDITOR_WORKFLOWS.md` 1.2, 1.5).
+//! started and where the pointer is, and how a dragged selection is
+//! drawn (`EDITOR_WORKFLOWS.md` 1.2, 1.5).
 //!
 //! Points are in a flat view's plane, in units, as
 //! [`FlatView::to_world`](crate::view::FlatView::to_world) gives them.
@@ -7,7 +8,9 @@
 //! selection turns by the angle the pointer sweeps about its centre.
 
 use brush::geometry::V3;
-use edit::Axis;
+use edit::{Axis, Side};
+
+use crate::handles::Slant;
 
 use crate::view::Flat;
 
@@ -24,6 +27,10 @@ pub(crate) enum Preview {
         degrees: f64,
         centre: V3,
     },
+    /// Scaled from the box `from` to the box `to`.
+    Scale { from: (V3, V3), to: (V3, V3) },
+    /// Slanted as the Shear command does it, about the box `of`.
+    Shear { slant: Slant, of: (V3, V3) },
 }
 
 impl Preview {
@@ -45,6 +52,35 @@ impl Preview {
                 let mut out = p;
                 out[a] = centre[a] + da * cos - db * sin;
                 out[b] = centre[b] + da * sin + db * cos;
+                out
+            }
+            Self::Scale {
+                from: (lo, hi),
+                to: (min, max),
+            } => std::array::from_fn(|a| {
+                let size = hi[a] - lo[a];
+                if size == 0.0 {
+                    p[a] + min[a] - lo[a]
+                } else {
+                    min[a] + (p[a] - lo[a]) * (max[a] - min[a]) / size
+                }
+            }),
+            Self::Shear {
+                slant,
+                of: (lo, hi),
+            } => {
+                let (a, b) = (slant.axis.index(), slant.along.index());
+                let size = hi[b] - lo[b];
+                let mut out = p;
+                if size != 0.0 {
+                    // The share of the way from the fixed side to the
+                    // moving one.
+                    let share = match slant.fixed {
+                        Side::Lower => (p[b] - lo[b]) / size,
+                        Side::Upper => (hi[b] - p[b]) / size,
+                    };
+                    out[a] += slant.amount * share;
+                }
                 out
             }
         }
@@ -99,8 +135,9 @@ pub(crate) fn turn_in_view(flat: Flat, degrees: f64) -> (Axis, f64) {
 #[cfg(test)]
 mod tests {
     use super::{Preview, plane_delta, swept, turn_in_view, view_axis};
+    use crate::handles::Slant;
     use crate::view::Flat;
-    use edit::Axis;
+    use edit::{Axis, Side};
 
     fn near(a: [f64; 3], b: [f64; 3]) -> bool {
         a.iter().zip(&b).all(|(x, y)| (x - y).abs() < 1e-9)
@@ -155,6 +192,38 @@ mod tests {
             up[v] = 1.0;
             assert!(near(turn.apply(right), up), "{flat:?}");
         }
+    }
+
+    #[test]
+    fn a_scale_maps_the_old_box_onto_the_new() {
+        let scale = Preview::Scale {
+            from: ([0.0; 3], [8.0, 8.0, 0.0]),
+            to: ([0.0, -8.0, 4.0], [16.0, 8.0, 4.0]),
+        };
+        assert_eq!(scale.apply([4.0, 4.0, 0.0]), [8.0, 0.0, 4.0]);
+    }
+
+    #[test]
+    fn a_shear_moves_the_free_side_and_keeps_the_fixed_one() {
+        let of = ([0.0; 3], [16.0, 16.0, 32.0]);
+        let slant = |fixed| Slant {
+            axis: Axis::X,
+            along: Axis::Z,
+            amount: 16.0,
+            fixed,
+        };
+        let lower = Preview::Shear {
+            slant: slant(Side::Lower),
+            of,
+        };
+        assert_eq!(lower.apply([0.0, 0.0, 32.0]), [16.0, 0.0, 32.0]);
+        assert_eq!(lower.apply([0.0, 0.0, 0.0]), [0.0; 3]);
+        let upper = Preview::Shear {
+            slant: slant(Side::Upper),
+            of,
+        };
+        assert_eq!(upper.apply([0.0, 0.0, 0.0]), [16.0, 0.0, 0.0]);
+        assert_eq!(upper.apply([0.0, 0.0, 16.0]), [8.0, 0.0, 16.0]);
     }
 
     #[test]

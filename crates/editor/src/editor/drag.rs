@@ -1,16 +1,17 @@
 //! Dragging the selection in a flat view: moving, turning and copying it,
-//! and setting a single entity's angle, arc or radius
-//! (`EDITOR_WORKFLOWS.md` 1.2, 1.5).
+//! scaling and shearing it by its box's handles, and setting a single
+//! entity's angle, arc or radius (`EDITOR_WORKFLOWS.md` 1.2, 1.5).
 //!
 //! While the mouse button is held the change is only drawn; on release it
 //! becomes one command, and so one undo step, which snaps as 1.6 says.
 
 use brush::geometry::V3;
 use edit::{Command, EntityId, Field, Role, parse_point};
-use egui::{Modifiers, PointerButton, Response, Ui};
+use egui::{CursorIcon, Modifiers, PointerButton, Pos2, Response, Ui};
 
 use super::Editor;
 use crate::gesture::{Preview, plane_delta, swept, turn_in_view};
+use crate::handles::{BAND_POINTS, Grip, grip, scaled, slant};
 use crate::mode::Tool;
 use crate::view::Flat;
 
@@ -29,6 +30,12 @@ enum Kind {
     /// Sets a field of one entity (right drag with Move/Rotate, with
     /// Shift for the arc, Ctrl for the radius).
     Entity { id: EntityId, setting: Setting },
+    /// Moves the sides of the selection's box `of` that `grip` holds
+    /// (left drag with Scale).
+    Scale { grip: Grip, of: (V3, V3) },
+    /// Slides the edge of the box `of` that `grip` holds along itself
+    /// (left drag with Shear).
+    Shear { grip: Grip, of: (V3, V3) },
 }
 
 /// Which field of an entity a right drag sets.
@@ -76,10 +83,21 @@ impl Editor {
         let Some(flat) = self.panes[i].flat() else {
             return false;
         };
+        let Some(from) = ui.input(|input| input.pointer.press_origin()) else {
+            return false;
+        };
+        let from = self.flat_views[flat.index()].to_world(self.rects[i], from);
         let modifiers = ui.input(|input| input.modifiers);
         let kind = if response.drag_started_by(PointerButton::Primary) {
             match self.tool {
                 Some(Tool::MoveRotate) => Some(Kind::Move),
+                Some(Tool::Scale) => self
+                    .grip_at(flat, from)
+                    .map(|(grip, of)| Kind::Scale { grip, of }),
+                Some(Tool::Shear) => self
+                    .grip_at(flat, from)
+                    .filter(|(grip, _)| !grip.is_corner())
+                    .map(|(grip, of)| Kind::Shear { grip, of }),
                 None if modifiers.shift => Some(Kind::Copy),
                 None => None,
             }
@@ -93,12 +111,6 @@ impl Editor {
         let Some(kind) = kind else {
             return false;
         };
-        let rect = self.rects[i];
-        let view = self.flat_views[flat.index()];
-        let Some(from) = ui.input(|input| input.pointer.press_origin()) else {
-            return false;
-        };
-        let from = view.to_world(rect, from);
         self.drag = Some(Drag {
             pane: i,
             flat,
@@ -175,6 +187,16 @@ impl Editor {
                 let (key, value) = self.entity_value(drag, id, setting)?;
                 Some(Command::SetField { key, value })
             }
+            Kind::Scale { .. } | Kind::Shear { .. } => Some(match self.preview_of(drag)? {
+                Preview::Scale { to: (min, max), .. } => Command::Scale { min, max },
+                Preview::Shear { slant, .. } => Command::Shear {
+                    axis: slant.axis,
+                    along: slant.along,
+                    amount: slant.amount,
+                    fixed: slant.fixed,
+                },
+                _ => return None,
+            }),
         }
     }
 
@@ -186,7 +208,11 @@ impl Editor {
 
     /// How the selection is drawn while it is dragged.
     pub(super) fn drag_preview(&self) -> Option<Preview> {
-        let drag = self.drag.as_ref()?;
+        self.preview_of(self.drag.as_ref()?)
+    }
+
+    /// How the selection is drawn while `drag` goes on.
+    fn preview_of(&self, drag: &Drag) -> Option<Preview> {
         let grid = &self.document.settings().grid;
         match drag.kind {
             Kind::Move | Kind::Copy => Some(Preview::Shift(plane_delta(
@@ -204,6 +230,16 @@ impl Editor {
                 })
             }
             Kind::Entity { .. } => None,
+            Kind::Scale { grip, of } => {
+                let delta = [drag.to[0] - drag.from[0], drag.to[1] - drag.from[1]];
+                let to = scaled(drag.flat, of, grip, delta, grid.step(), grid.locked_axes);
+                Some(Preview::Scale { from: of, to })
+            }
+            Kind::Shear { grip, of } => {
+                let delta = [drag.to[0] - drag.from[0], drag.to[1] - drag.from[1]];
+                let slant = slant(drag.flat, grip, delta, grid.step(), grid.locked_axes)?;
+                Some(Preview::Shear { slant, of })
+            }
         }
     }
 
@@ -258,6 +294,41 @@ impl Editor {
             }
         };
         Some((field.name.clone(), value))
+    }
+
+    /// What a Scale or Shear drag from `at` holds of the selection's box
+    /// in `flat`'s view, and the box.
+    fn grip_at(&self, flat: Flat, at: [f64; 2]) -> Option<(Grip, (V3, V3))> {
+        let (lo, hi) = self.selection_box(false)?;
+        let band = BAND_POINTS / self.flat_views[flat.index()].zoom;
+        let grip = grip(flat.project(lo), flat.project(hi), at, band)?;
+        Some((grip, (lo, hi)))
+    }
+
+    /// The pointer over pane `i` at `at` with the Scale or Shear tool:
+    /// which way the side it holds, or would hold, moves (1.2).
+    pub(super) fn handle_icon(&self, i: usize, at: Pos2) -> Option<CursorIcon> {
+        let flat = self.panes[i].flat()?;
+        let (tool, grip) = match self.drag.as_ref().filter(|d| d.pane == i) {
+            Some(Drag {
+                kind: Kind::Scale { grip, .. },
+                ..
+            }) => (Tool::Scale, *grip),
+            Some(Drag {
+                kind: Kind::Shear { grip, .. },
+                ..
+            }) => (Tool::Shear, *grip),
+            Some(_) => return None,
+            None => {
+                let at = self.flat_views[flat.index()].to_world(self.rects[i], at);
+                (self.tool?, self.grip_at(flat, at)?.0)
+            }
+        };
+        match tool {
+            Tool::Scale => Some(grip.scale_icon()),
+            Tool::Shear => grip.shear_icon(),
+            Tool::MoveRotate => None,
+        }
     }
 
     /// The box around the selected brushes and entities, and with

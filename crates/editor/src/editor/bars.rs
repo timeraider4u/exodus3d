@@ -1,5 +1,5 @@
 //! The window's bars: the menu, the mode bar and the command panel
-//! (`EDITOR_WORKFLOWS.md` 1.1, 1.2).
+//! (`EDITOR_WORKFLOWS.md` 1.1, 1.2, 1.6).
 
 use edit::{Adjustment, Axis, Command};
 use egui::Ui;
@@ -50,6 +50,7 @@ impl Editor {
                 ui.close();
             }
         });
+        ui.menu_button("Options", |ui| self.options_menu(ui));
         ui.menu_button("View", |ui| {
             for pane in Pane::ALL {
                 let shown = self.panes[self.current] == pane;

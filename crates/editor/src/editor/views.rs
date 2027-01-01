@@ -58,6 +58,13 @@ impl Editor {
             } else if self.mode == Mode::Selection && !moves_view {
                 self.select_in(ui, i, &response);
             }
+            let over = response.hover_pos().or(response.interact_pointer_pos());
+            if self.mode == Mode::Selection
+                && !moves_view
+                && let Some(icon) = over.and_then(|at| self.handle_icon(i, at))
+            {
+                ui.ctx().set_cursor_icon(icon);
+            }
             if let (Some(flat), Some(at)) = (self.panes[i].flat(), response.hover_pos()) {
                 let point = self.flat_views[flat.index()].to_world(rect, at);
                 self.pointer = Some(coordinates(flat, point));

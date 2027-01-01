@@ -88,6 +88,14 @@ is released, snapped to the grid. X, Y and Z lock an axis, Ctrl+X, Ctrl+C and Ct
 paste, and Rotate 90 in the Brush menu turns the selection a quarter turn about the current view's
 axis.
 
+The Scale tool (L) and the Shear tool (R) work on the handles of the selection's box in a flat view:
+a drag that starts within 8 points of a side takes hold of that side, and one in a corner of two.
+The pointer shows which way a held side moves. Scale moves the sides it holds, and each moved side
+snaps to the nearest grid line. Shear slides the edge it holds along itself while the opposite edge
+stays; a shear moves by whole grid steps, and the corners do nothing. The Options menu switches Snap
+To Grid on and off. Grid Settings there sets the grid step (1 to 32 units), the rotation snap (15 to
+90 degrees, or a typed value) and whether rotations snap.
+
 ## Example programs
 
 Each engine crate has a small program that tries it out on converted files. `<folder>` is the

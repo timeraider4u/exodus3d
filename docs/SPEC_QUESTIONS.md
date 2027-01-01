@@ -147,3 +147,63 @@ verified, because none of the tools was run.
   so a small brush inside a large one can be picked. An entity counts within
   6 points or its pick radius of 8 units, and wins when it is nearer
   (`crates/editor/src/pick.rs`).
+
+## Q-008: Where a Scale or Shear drag takes hold of the box (EDITOR_WORKFLOWS 1.2, gap 6)
+
+EDITOR_WORKFLOWS 1.2 says the side a Scale drag moves "depends on where the
+drag starts in relation to the selection's box (inside an edge band = that
+side, a corner region = two sides)", and that for Shear "only the edges work
+as handles; the corners do nothing". Gap 6 says pointer behaviour was never
+verified.
+
+1. How wide is an edge band, in pixels or in units? Does it grow or shrink
+   with the zoom?
+2. Does the band lie only inside the box, or also just outside its edge?
+3. What happens in a box thinner than two bands, where the bands of
+   opposite sides overlap?
+4. What does a drag that starts in the middle of the box, or outside it,
+   do with the Scale or Shear tool?
+
+- Samples: no help; they hold levels, not pointer behaviour.
+- Why it matters: designers used to the old editor expect a drag to take
+  hold of the same side as before.
+- Until answered: a band is 8 points wide on screen at any zoom, and lies on
+  both sides of the edge, inside and outside the box. Where two bands of
+  opposite sides overlap, the nearer side wins. A drag in the middle of the
+  box or away from it does nothing (`crates/editor/src/handles.rs`).
+
+## Q-009: What a Scale drag does when a side reaches the opposite side (EDITOR_WORKFLOWS 1.5)
+
+EDITOR_WORKFLOWS 1.5 says "a scaled side snaps to the nearest grid line",
+but not what happens when the drag takes a side onto or past the opposite
+side of the box.
+
+1. Does the side stop, and if so where: on the opposite side, or a grid
+   step short of it?
+2. Or does the selection turn inside out, mirrored, as the pointer goes on?
+
+- Samples: no help.
+- Why it matters: a box scaled flat has no volume, and a mirrored brush
+  must keep its faces pointing out.
+- Until answered: a moved side stops one grid line short of the opposite
+  side, so that the box keeps a size of at least one grid step and never
+  mirrors. The `Scale` command refuses a box that would be flat or inside
+  out (`crates/editor/src/handles.rs`, `scaled`).
+
+## Q-010: Whether a Shear snaps, and by how much (EDITOR_WORKFLOWS 1.5, 1.6)
+
+EDITOR_WORKFLOWS 1.5 says a scaled side snaps when the button is released,
+and 1.6 says moving snaps the selection's box, but neither says anything
+about shearing.
+
+1. Does a shear snap at all?
+2. If so, what snaps: the distance the moving edge slides, the corners of
+   the slanted box, or the slant's angle?
+
+- Samples: no help; the levels hold brushes, not how they were made.
+- Why it matters: without snapping, a sheared brush gets corners off the
+  grid, which are hard to line up with other brushes.
+- Until answered: the moving edge slides by whole grid steps, or by whole
+  units with Snap To Grid off, as 1.6 rounds positions. The opposite edge
+  stays in place, so the corners of a box that started on the grid stay on
+  it (`crates/editor/src/handles.rs`, `slant`).

@@ -4,7 +4,9 @@
 //!
 //! A drag that starts within a band along a side of the box takes hold of
 //! that side, and one in a corner, where two bands cross, of two sides.
-//! The spec does not give the bands' width (gap 6). Points are in the
+//! The spec does not give the bands' width (gap 6, Q-008 in
+//! `docs/SPEC_QUESTIONS.md`), what a side does when it reaches the other
+//! side (Q-009), or whether a shear snaps (Q-010). Points are in the
 //! view's plane, in units.
 
 use brush::geometry::V3;

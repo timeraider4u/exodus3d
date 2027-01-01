@@ -1,5 +1,9 @@
 //! The level window's interface: menu, mode bar, panes and status bar.
 
+mod bars;
+mod drag;
+#[cfg(test)]
+mod drag_tests;
 mod file;
 #[cfg(test)]
 mod file_tests;
@@ -14,15 +18,16 @@ mod views;
 
 use std::path::PathBuf;
 
-use edit::{Adjustment, Document};
+use edit::Document;
 use egui::{Key, Modifiers, Rect, Ui};
 
+use self::drag::Drag;
 use self::file::{Action, Asking};
 use self::select::Rectangle;
-use crate::mode::Mode;
+use crate::mode::{Mode, Tool};
 use crate::outlines::Outlines;
 use crate::panes::{DEFAULT_PANES, PANE_COUNT, Pane, step};
-use crate::preview::{Build, Preview, TEXTURES_FOLDER};
+use crate::preview::{Build, Preview};
 use crate::tabs::{TAB_COUNT, Tab};
 use crate::view::{Camera, Flat, FlatView, ZOOM_STEP};
 
@@ -66,6 +71,10 @@ pub struct Editor {
     note: Option<String>,
     /// The rectangle being dragged to select.
     rectangle: Option<Rectangle>,
+    /// What a drag does to the selection; `None` selects by rectangle.
+    tool: Option<Tool>,
+    /// The selection being dragged.
+    drag: Option<Drag>,
     exit: bool,
 }
 
@@ -99,6 +108,8 @@ impl Editor {
             pointer: None,
             note: None,
             rectangle: None,
+            tool: None,
+            drag: None,
             exit: false,
         }
     }
@@ -107,6 +118,12 @@ impl Editor {
     #[must_use]
     pub fn document(&self) -> &Document {
         &self.document
+    }
+
+    /// The tool that drags use, if any.
+    #[must_use]
+    pub fn tool(&self) -> Option<Tool> {
+        self.tool
     }
 
     /// The active mode.
@@ -214,30 +231,7 @@ impl Editor {
             ui.horizontal(|ui| self.mode_bar(ui));
         });
         egui::Panel::bottom("status").show(ui, |ui| {
-            let pane = self.panes[self.current].label();
-            let mut status = format!("{pane} view, {} mode", self.mode.label());
-            if self.document.settings().adjustment == Adjustment::Faces {
-                status = format!("{status}, face adjustment");
-            }
-            let selection = self.document.selection();
-            let selected =
-                selection.brushes.len() + selection.entities.len() + selection.faces.len();
-            if selected > 0 {
-                status = format!("{status}, {selected} selected");
-            }
-            if let Some(note) = &self.note {
-                status = format!("{status}, {note}");
-            }
-            if let Some(pointer) = &self.pointer {
-                status = format!("{status}, {pointer}");
-            }
-            if self.panes[self.current] == Pane::Textured {
-                status = match self.preview.folder() {
-                    Some(folder) => format!("{status}, textures from {}", folder.display()),
-                    None => format!("{status}, no {TEXTURES_FOLDER} folder found"),
-                };
-            }
-            ui.label(status);
+            ui.label(self.status());
         });
         egui::Panel::right("command")
             .resizable(true)
@@ -256,6 +250,7 @@ impl Editor {
         let none = Modifiers::NONE;
         ui.input_mut(|input| {
             self.selection_keys(input);
+            self.tool_keys(input);
             // Shift+F6 first: matching F6 alone ignores Shift.
             for _ in 0..input.count_and_consume_key(Modifiers::SHIFT, Key::F6) {
                 self.current = step(self.current, true);
@@ -289,83 +284,6 @@ impl Editor {
                 view.zoom_by(ZOOM_STEP.powi(steps));
             }
         });
-    }
-
-    fn menu(&mut self, ui: &mut Ui) {
-        ui.menu_button("File", |ui| {
-            if ui.button("New (Ctrl+N)").clicked() {
-                self.ask(Action::New);
-                ui.close();
-            }
-            if ui.button("Open... (Ctrl+O)").clicked() {
-                self.ask(Action::Open);
-                ui.close();
-            }
-            if ui.button("Save (Ctrl+S)").clicked() {
-                self.save(None);
-                ui.close();
-            }
-            if ui.button("Save As...").clicked() {
-                self.save_as(None);
-                ui.close();
-            }
-            ui.separator();
-            if ui.button("Exit").clicked() {
-                self.ask(Action::Exit);
-                ui.close();
-            }
-        });
-        ui.menu_button("Edit", |ui| self.edit_menu(ui));
-        ui.menu_button("View", |ui| {
-            for pane in Pane::ALL {
-                let shown = self.panes[self.current] == pane;
-                if ui.radio(shown, pane.label()).clicked() {
-                    self.panes[self.current] = pane;
-                    ui.close();
-                }
-            }
-            ui.separator();
-            ui.checkbox(&mut self.preview.auto, "Auto Rebuild BSP");
-            if ui.button("Build Quick BSP").clicked() {
-                self.preview.rebuild(&self.document);
-                ui.close();
-            }
-            ui.separator();
-            if ui.button("Next pane (F6)").clicked() {
-                self.current = step(self.current, false);
-            }
-            if ui.button("Previous pane (Shift+F6)").clicked() {
-                self.current = step(self.current, true);
-            }
-            ui.separator();
-            if ui.button("Centre on selection (Ctrl+R)").clicked() {
-                self.centre_on_selection();
-                ui.close();
-            }
-        });
-    }
-
-    /// The command panel: its tabs, each still empty.
-    fn command_panel(&mut self, ui: &mut Ui) {
-        ui.horizontal_wrapped(|ui| {
-            for tab in Tab::ALL {
-                let response = ui.selectable_label(self.tab == tab, tab.label());
-                if response.clicked() {
-                    self.tab = tab;
-                }
-                self.tab_rects[tab.index()] = response.rect;
-            }
-        });
-        ui.separator();
-    }
-
-    fn mode_bar(&mut self, ui: &mut Ui) {
-        for mode in Mode::ALL {
-            let text = format!("{} ({})", mode.label(), mode.key().name());
-            if ui.selectable_label(self.mode == mode, text).clicked() {
-                self.mode = mode;
-            }
-        }
     }
 }
 

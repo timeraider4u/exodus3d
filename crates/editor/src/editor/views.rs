@@ -64,8 +64,9 @@ impl Editor {
             }
             self.draw_pane(ui, i);
         }
-        if !buttons.left {
+        if !buttons.left && !buttons.right {
             self.rectangle = None;
+            self.drag = None;
         }
     }
 
@@ -75,6 +76,7 @@ impl Editor {
         let scene = Scene {
             document: &self.document,
             outlines: &self.outlines,
+            preview: self.drag_preview(),
         };
         if let Some(flat) = self.panes[i].flat() {
             let grid = self.document.settings().grid.size;
@@ -160,21 +162,7 @@ impl Editor {
     /// turns the camera to it (Ctrl+R). A selected face counts with its
     /// whole brush.
     pub(super) fn centre_on_selection(&mut self) {
-        let content = self.document.content();
-        let selection = self.document.selection();
-        let brushes = selection
-            .brushes
-            .iter()
-            .copied()
-            .chain(selection.faces.iter().map(|f| f.brush))
-            .filter_map(|id| content.brush(id)?.bounds());
-        let entities = selection
-            .entities
-            .iter()
-            .filter_map(|&id| content.entities.iter().find(|e| e.id == id))
-            .filter_map(|e| self.document.origin_of(e))
-            .map(|p| (p, p));
-        let Some((lo, hi)) = union(brushes.chain(entities)) else {
+        let Some((lo, hi)) = self.selection_box(true) else {
             return;
         };
         let centre = [0, 1, 2].map(|a| (lo[a] + hi[a]) * 0.5);
@@ -186,7 +174,7 @@ impl Editor {
 }
 
 /// The smallest box around all `boxes`.
-fn union(boxes: impl Iterator<Item = (V3, V3)>) -> Option<(V3, V3)> {
+pub(super) fn union(boxes: impl Iterator<Item = (V3, V3)>) -> Option<(V3, V3)> {
     boxes.reduce(|(lo, hi), (l, h)| {
         (
             [0, 1, 2].map(|a| lo[a].min(l[a])),

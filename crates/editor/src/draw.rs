@@ -9,6 +9,7 @@ use brush::geometry::V3;
 use edit::{Brush, Document, ENTITY_PICK_RADIUS, FaceRef, MAX_CHANNEL};
 use egui::{Color32, Painter, Pos2, Rect, Shape, Stroke, vec2};
 
+use crate::gesture::Preview;
 use crate::outlines::{Edge, Outlines};
 use crate::view::{Camera, Flat, FlatView};
 
@@ -21,6 +22,8 @@ const GRID: Color32 = Color32::from_gray(48);
 const AXIS: Color32 = Color32::from_gray(96);
 /// The outlines of selected brushes, faces and entities.
 pub(crate) const SELECTED: Color32 = Color32::from_rgb(255, 80, 60);
+/// Where a dragged selection will go.
+pub(crate) const PREVIEW: Color32 = Color32::from_rgb(255, 200, 60);
 /// The marks of entities that are not selected.
 pub(crate) const ENTITY: Color32 = Color32::from_rgb(120, 200, 255);
 /// Width of grid lines and outlines, in points.
@@ -33,6 +36,8 @@ const MIN_MARK_POINTS: f32 = 3.0;
 pub(crate) struct Scene<'a> {
     pub(crate) document: &'a Document,
     pub(crate) outlines: &'a Outlines,
+    /// Where the selection is being dragged to, drawn beside it.
+    pub(crate) preview: Option<Preview>,
 }
 
 impl Scene<'_> {
@@ -57,6 +62,14 @@ impl Scene<'_> {
                     .edges
                     .iter()
                     .for_each(|&[a, b]| line(a, b, SELECTED));
+                if let Some(p) = self.preview {
+                    let moved = |&[a, b]: &Edge| [p.apply(a), p.apply(b)];
+                    outline
+                        .edges
+                        .iter()
+                        .map(moved)
+                        .for_each(|[a, b]| line(a, b, PREVIEW));
+                }
             }
             let first = FaceRef {
                 brush: brush.id,
@@ -77,8 +90,9 @@ impl Scene<'_> {
         }
     }
 
-    /// Each entity drawn, where it stands, in its colour; only the
-    /// selected ones when `only_selected`.
+    /// Each entity drawn, where it stands, in its colour, and where a
+    /// selected one is being dragged to; only the selected ones when
+    /// `only_selected`.
     fn entities(&self, only_selected: bool) -> impl Iterator<Item = (V3, Color32)> {
         let selected = &self.document.selection().entities;
         self.document
@@ -86,14 +100,19 @@ impl Scene<'_> {
             .entities
             .iter()
             .filter(|e| self.document.entity_selectable(e))
-            .filter_map(move |e| {
+            .flat_map(move |e| {
                 let picked = selected.contains(&e.id);
-                let at = self.document.origin_of(e)?;
-                match (picked, only_selected) {
-                    (true, _) => Some((at, SELECTED)),
-                    (false, false) => Some((at, ENTITY)),
+                let at = self.document.origin_of(e);
+                let shown = match (picked, only_selected) {
+                    (true, _) => at.map(|at| (at, SELECTED)),
+                    (false, false) => at.map(|at| (at, ENTITY)),
                     (false, true) => None,
-                }
+                };
+                let moved = self
+                    .preview
+                    .filter(|_| picked)
+                    .and_then(|p| Some((p.apply(at?), PREVIEW)));
+                [shown, moved].into_iter().flatten()
             })
     }
 

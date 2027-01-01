@@ -1,4 +1,5 @@
-use super::{ENTITY, SELECTED, Scene, flat, wireframe};
+use super::{ENTITY, PREVIEW, SELECTED, Scene, flat, wireframe};
+use crate::gesture::Preview;
 use crate::outlines::{Outlines, outline};
 use crate::view::{Camera, Flat, FlatView};
 use edit::{Brush, BrushId, Command, Document, FaceRef, How};
@@ -64,6 +65,7 @@ fn a_flat_view_draws_a_grid_each_brush_in_its_colour_and_entities() {
     let scene = Scene {
         document: &document,
         outlines: &outlines,
+        preview: None,
     };
     let colors = lines(|p| flat(p, Flat::Top, &top(), 16, &scene));
     assert_eq!(count(&colors, SELECTED), 12, "12 edges per box");
@@ -90,6 +92,7 @@ fn selected_faces_are_drawn_over_their_brush() {
     let scene = Scene {
         document: &document,
         outlines: &outlines,
+        preview: None,
     };
     let colors = lines(|p| flat(p, Flat::Front, &top(), 16, &scene));
     assert_eq!(count(&colors, SELECTED), 4, "one square face");
@@ -103,6 +106,7 @@ fn a_brush_in_a_missing_group_is_white_and_one_without_faces_has_no_edges() {
     let scene = Scene {
         document: &document,
         outlines: &outlines,
+        preview: None,
     };
     let brush = Brush {
         id: BrushId(1),
@@ -123,6 +127,7 @@ fn the_wireframe_draws_what_lies_in_front_of_the_camera() {
     let scene = Scene {
         document: &document,
         outlines: &outlines,
+        preview: None,
     };
     let mut camera = Camera::default();
     camera.frame([0.0; 3], [192.0; 3]);
@@ -133,4 +138,30 @@ fn the_wireframe_draws_what_lies_in_front_of_the_camera() {
     assert_eq!(selected, vec![SELECTED; 12], "only the selection");
     camera.yaw += std::f64::consts::PI;
     assert!(lines(|p| wireframe(p, &camera, &scene, false)).is_empty());
+}
+
+#[test]
+fn a_dragged_selection_is_drawn_where_it_will_go_as_well() {
+    let (mut document, _) = level();
+    let light = document.content().entities.last().expect("the light").id;
+    let both = Command::Select {
+        brushes: Vec::new(),
+        entities: vec![light],
+        how: How::Add,
+    };
+    document.apply(both).expect("selected");
+    let mut outlines = Outlines::default();
+    outlines.update(document.content());
+    let scene = Scene {
+        document: &document,
+        outlines: &outlines,
+        preview: Some(Preview::Shift([8.0, 0.0, 0.0])),
+    };
+    let colors = lines(|p| flat(p, Flat::Top, &top(), 16, &scene));
+    assert_eq!(
+        count(&colors, PREVIEW),
+        12 + 4,
+        "the box and the light's square"
+    );
+    assert_eq!(count(&colors, SELECTED), 12 + 4, "and where they are now");
 }

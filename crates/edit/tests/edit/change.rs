@@ -278,3 +278,15 @@ fn a_brush_in_a_locked_group_cannot_change() {
     );
     assert!(matches!(e, EditError::Locked(_)));
 }
+
+#[test]
+fn rotate_90_turns_a_quarter_turn_whatever_the_rotation_snap() {
+    let mut doc = Document::new();
+    let a = add_box(&mut doc, [0.0; 3], [64.0, 32.0, 16.0]);
+    let mut grid = doc.settings().grid.clone();
+    grid.rotation_snap = 60.0;
+    ok(&mut doc, Command::SetGrid(grid));
+    ok(&mut doc, Command::Rotate90 { axis: Axis::Z });
+    assert_eq!(bounds(&doc, a), ([16.0, -16.0, 0.0], [48.0, 48.0, 16.0]));
+    assert_eq!(doc.undo_label(), Some("rotate"));
+}

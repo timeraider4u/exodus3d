@@ -80,6 +80,14 @@ the face's texture. The Edit menu lists the keys: Ctrl+A and Ctrl+D select all a
 arrow keys step through the brushes, N makes the selected brush the newest, Delete removes the
 selection, and Ctrl+Z and Ctrl+Y undo and redo.
 
+With the Move/Rotate tool (M, or the mode bar; M again puts it away), a left drag in a flat view
+moves the selection and a right drag turns it about its centre. With one entity selected, the right
+drag sets its angle instead, with Shift its arc and with Ctrl its radius. Without a tool, Shift+drag
+copies the selection. The drag is drawn while the button is held and becomes one undo step when it
+is released, snapped to the grid. X, Y and Z lock an axis, Ctrl+X, Ctrl+C and Ctrl+V cut, copy and
+paste, and Rotate 90 in the Brush menu turns the selection a quarter turn about the current view's
+axis.
+
 ## Example programs
 
 Each engine crate has a small program that tries it out on converted files. `<folder>` is the

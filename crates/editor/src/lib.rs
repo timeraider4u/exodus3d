@@ -9,7 +9,8 @@
 //! level's Camera entity. The Texture View draws a quick build of the
 //! level with the engine's renderer. A command panel with six tabs is
 //! docked at the window's side. In Selection mode, clicks, rectangles and
-//! keys select brushes, faces and entities (1.4).
+//! keys select brushes, faces and entities (1.4), and the Move/Rotate
+//! tool moves, turns and copies them (1.5).
 //!
 //! egui is drawn by a small painter of the editor's own, because no
 //! egui-wgpu release works with wgpu 31 yet.
@@ -18,6 +19,7 @@ mod dialog;
 mod draw;
 mod editor;
 mod files;
+mod gesture;
 mod mode;
 mod outlines;
 mod painter;
@@ -31,7 +33,7 @@ mod view;
 
 pub use editor::Editor;
 pub use files::{FileError, MAP_EXTENSION};
-pub use mode::Mode;
+pub use mode::{Mode, Tool};
 pub use panes::{PANE_COUNT, Pane};
 pub use shell::{RunError, Watch, run, run_watched};
 pub use tabs::{TAB_COUNT, Tab};

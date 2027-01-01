@@ -7,6 +7,8 @@
 //! (`harness = false`). Without a display or `xdotool` it is skipped,
 //! unless `RUNTIME_TESTS_REQUIRE_WINDOW` is set, as in CI.
 
+#[path = "window/checks.rs"]
+mod checks;
 #[path = "window/steps.rs"]
 mod steps;
 
@@ -18,7 +20,7 @@ use std::time::{Duration, Instant};
 use edit::Document;
 use editor::{Editor, Flat, Pane, run_watched};
 
-use self::steps::{BOX_SIZE, Before, STEPS, Step, level};
+use self::steps::{BOX_SIZE, Before, STEPS, Step, TEXTURES, folder, level};
 
 /// `xdotool` finds the window by this part of its title.
 const TITLE: &str = "exodus3d editor";
@@ -43,6 +45,8 @@ pub(crate) const BOX_SIDE: &str = "{box side in pane ";
 /// Stands for a point [`DRAG`] pixels right of [`BOX_SIDE`], when
 /// followed by the pane's number and `}`.
 pub(crate) const BOX_SIDE_RIGHT: &str = "{right of box side in pane ";
+/// How much brighter each test texture is than the one before.
+const SHADE_STEP: u8 = 100;
 /// How far the drag steps move the mouse, in pixels.
 const DRAG: i32 = 60;
 /// The pane at the bottom left, a Texture View in this test: no step
@@ -212,6 +216,29 @@ fn one_box() -> Document {
     document
 }
 
+/// Saves [`one_box`] as [`level`], with a textures folder of
+/// [`TEXTURES`] beside it, each a small PNG of its own colour.
+fn save_level() {
+    let textures = folder().join("textures");
+    std::fs::create_dir_all(&textures).expect("the folders are made");
+    for (i, name) in TEXTURES.iter().enumerate() {
+        let shade = u8::try_from(i).expect("few textures") * SHADE_STEP;
+        let image = scene::Image {
+            name: None,
+            width: 2,
+            height: 2,
+            rgba: [shade, shade, shade, u8::MAX].repeat(4),
+        };
+        let png = image.to_png().expect("encoded");
+        std::fs::write(textures.join(format!("{name}.png")), png).expect("written");
+    }
+    let (map, extras) = one_box().level().write();
+    std::fs::write(level(), map).expect("the level is written");
+    if let Some(extras) = extras {
+        std::fs::write(brush::extras::extras_path(&level()), extras).expect("written");
+    }
+}
+
 fn main() {
     let has_display = std::env::var_os("DISPLAY").is_some();
     let has_xdotool = Command::new("xdotool").arg("version").output().is_ok();
@@ -223,13 +250,12 @@ fn main() {
         eprintln!("window test skipped: needs an X display and xdotool");
         return;
     }
+    save_level();
     let mut probe = Probe::default();
-    let mut editor = Editor::with_document(one_box());
+    let mut editor = Editor::open_file(&level());
     editor.set_pane(TEXTURED_PANE, Pane::Textured);
     let result = run_watched(editor, Box::new(move |e| probe.watch(e)));
-    for path in [level(), brush::extras::extras_path(&level())] {
-        let _ = std::fs::remove_file(path);
-    }
+    let _ = std::fs::remove_dir_all(folder());
     result.expect("the editor runs");
     let seen = SEEN.lock().expect("not poisoned");
     let names: Vec<&str> = STEPS.iter().map(|s| s.name).collect();

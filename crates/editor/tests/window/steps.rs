@@ -7,6 +7,7 @@ use brush::extras::brush_flags;
 use edit::Adjustment;
 use editor::{Editor, Flat, Mode, PANE_COUNT, Tab, Tool};
 
+use super::checks::{box_flags, box_max_x, box_min_x, box_textures, left_sky, offset};
 use super::{BOX_SIDE, BOX_SIDE_RIGHT, PANE, PANE_RIGHT, TAB, WINDOW};
 
 /// The size the resize step changes the window to: small enough for CI's
@@ -35,11 +36,21 @@ const CLICK_DELAY: &str = "80";
 /// The texture offset the Face Attributes steps type.
 const OFFSET: f64 = 8.0;
 
-/// The level the file steps save and open again: a whole path, typed
-/// into the dialog's name field.
-pub(super) fn level() -> PathBuf {
-    std::env::temp_dir().join(format!("editor-window-{}.map", std::process::id()))
+/// The folder of the level the test opens, with its textures folder.
+pub(super) fn folder() -> PathBuf {
+    std::env::temp_dir().join(format!("editor-window-{}", std::process::id()))
 }
+
+/// The level the test opens, saves and opens again: a whole path, typed
+/// into the file dialog's name field.
+pub(super) fn level() -> PathBuf {
+    folder().join("level.map")
+}
+
+/// The textures beside the level; the steps choose [`CHOSEN`].
+pub(super) const TEXTURES: [&str; 2] = ["stone", CHOSEN];
+/// The texture the Textures steps apply and the Sky steps use.
+pub(super) const CHOSEN: &str = "wood";
 
 /// `xdotool` arguments that type the level's path. `type` takes all the
 /// arguments after it as text, so Enter is a step of its own.
@@ -203,6 +214,54 @@ pub(super) const STEPS: &[Step] = &[
         arrived: |e, _| e.tool().is_none(),
     },
     Step {
+        name: "a click on the Textures tab opens it",
+        send: || {
+            format!(
+                "mousemove --window {WINDOW} {TAB}{}}} click {LEFT_BUTTON}",
+                Tab::Textures.index()
+            )
+        },
+        arrived: |e, _| e.tab() == Tab::Textures,
+    },
+    // The filter field has the focus. The next step waits for this one's
+    // `xdotool` to finish typing.
+    Step {
+        name: "type a texture's name into the filter",
+        send: || format!("type --delay {TYPE_DELAY} {CHOSEN}"),
+        arrived: |_, _| true,
+    },
+    Step {
+        name: "Enter chooses the first texture shown",
+        send: || "key Return".to_owned(),
+        arrived: |e, _| e.document().settings().texture == CHOSEN,
+    },
+    Step {
+        name: "Tab and Space press Apply",
+        send: || format!("key --delay {KEY_DELAY} Tab space"),
+        arrived: |e, _| box_textures(e).iter().all(|t| t == CHOSEN),
+    },
+    Step {
+        name: "the Texture View draws the texture from the folder",
+        send: || "sleep 0".to_owned(),
+        arrived: |e, _| e.built_textures().contains(&CHOSEN),
+    },
+    Step {
+        name: "a click on the Sky tab opens it",
+        send: || {
+            format!(
+                "mousemove --window {WINDOW} {TAB}{}}} click {LEFT_BUTTON}",
+                Tab::Sky.index()
+            )
+        },
+        arrived: |e, _| e.tab() == Tab::Sky,
+    },
+    // The Left switch has the focus; two Tabs reach its "use" button.
+    Step {
+        name: "Space, Tab, Tab, Space and Enter give the sky's left side the texture",
+        send: || format!("key --delay {KEY_DELAY} space Tab Tab space Return"),
+        arrived: |e, _| left_sky(e),
+    },
+    Step {
         name: "Page Down switches to face adjustment",
         send: || "key Next".to_owned(),
         arrived: |e, _| e.document().settings().adjustment == Adjustment::Faces,
@@ -264,20 +323,9 @@ pub(super) const STEPS: &[Step] = &[
         arrived: |e, before| (e.camera().yaw - before.yaw).abs() > f64::EPSILON,
     },
     Step {
-        name: "Ctrl+S asks for a name",
+        name: "Ctrl+S saves the level it was opened from",
         send: || "key ctrl+s".to_owned(),
-        arrived: |e, _| e.is_asking(),
-    },
-    // The next step waits for this one's `xdotool` to finish typing.
-    Step {
-        name: "type the level's path",
-        send: type_level,
-        arrived: |_, _| true,
-    },
-    Step {
-        name: "Enter saves the level",
-        send: || "key Return".to_owned(),
-        arrived: |e, _| e.path() == Some(level().as_path()) && !e.is_asking(),
+        arrived: |e, _| !e.document().is_modified() && !e.is_asking(),
     },
     Step {
         name: "Ctrl+N starts a new level",
@@ -301,9 +349,14 @@ pub(super) const STEPS: &[Step] = &[
         arrived: |e, _| e.path() == Some(level().as_path()) && !e.is_asking(),
     },
     Step {
-        name: "the level opened keeps the type and the offset",
+        name: "the level opened keeps the type, the offset, the texture and the sky",
         send: || "sleep 0".to_owned(),
-        arrived: |e, _| box_flags(e) == brush_flags::CLIP && offset(e) == OFFSET,
+        arrived: |e, _| {
+            box_flags(e) == brush_flags::CLIP
+                && offset(e) == OFFSET
+                && box_textures(e).iter().all(|t| t == CHOSEN)
+                && left_sky(e)
+        },
     },
     // Built for the empty level, the new one and the one opened.
     Step {
@@ -328,37 +381,4 @@ fn double_click(pane: usize) -> String {
         "mousemove --window {WINDOW} {PANE}{pane}}} click --repeat 2 --delay {CLICK_DELAY} \
          {LEFT_BUTTON}"
     )
-}
-
-/// The box's brush flags, or 0 without a box.
-fn box_flags(editor: &Editor) -> u32 {
-    let mut brushes = editor.document().content().brushes();
-    brushes.next().map_or(0, |(_, b)| b.flags)
-}
-
-/// The largest texture offset X among the box's faces.
-fn offset(editor: &Editor) -> f64 {
-    let mut brushes = editor.document().content().brushes();
-    brushes.next().map_or(f64::NAN, |(_, b)| {
-        b.faces.iter().map(|f| f.map.shift[0]).fold(0.0, f64::max)
-    })
-}
-
-/// The box's lower and upper corners, or NaN without a box.
-fn box_bounds(editor: &Editor) -> ([f64; 3], [f64; 3]) {
-    let mut brushes = editor.document().content().brushes();
-    brushes
-        .next()
-        .and_then(|(_, b)| b.bounds())
-        .unwrap_or(([f64::NAN; 3], [f64::NAN; 3]))
-}
-
-/// Where the box starts along X; it starts at 0.
-fn box_min_x(editor: &Editor) -> f64 {
-    box_bounds(editor).0[0]
-}
-
-/// Where the box ends along X; it ends at [`BOX_SIZE`].
-fn box_max_x(editor: &Editor) -> f64 {
-    box_bounds(editor).1[0]
 }

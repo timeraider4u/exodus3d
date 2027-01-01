@@ -109,6 +109,17 @@ Tab and Space reach the rest. Reset Brush (Reset Face in face adjustment) restor
 texture mapping, Texture Scale sets one draw scale for the faces, Scale World grows or shrinks the
 whole level by a factor, and Show Brush centres the views on the selection. Each is one undo step.
 
+The Textures tab lists the PNGs of the level's textures folder, the one the Texture View reads, by
+the names faces give them (`set/rock` for `set/rock.png`), each with a small preview. The filter
+field, which has the focus when the tab opens, keeps the names that hold its text; Enter there
+chooses the first of them. A click on a name makes it the current texture, with a large preview,
+and Apply gives it to the selected faces, or to every face of the selected brushes. Use Name takes
+the typed name, for a level without a textures folder, and Refresh lists the folder again. The
+Sky tab sets each side's switch and texture (its "use" button takes the current texture), the
+rotation axis, the speed in degrees per minute and the texture scale; Apply Sky, or Enter in one of
+its fields, sends them as one undo step, and Revert goes back to the level's sky. While a text
+field has the focus, the editor's shortcut keys leave the typing alone.
+
 ## Example programs
 
 Each engine crate has a small program that tries it out on converted files. `<folder>` is the

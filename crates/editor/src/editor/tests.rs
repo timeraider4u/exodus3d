@@ -1,6 +1,7 @@
 use super::Editor;
 use crate::mode::Mode;
 use crate::panes::{PANE_COUNT, Pane};
+use crate::tabs::Tab;
 use crate::view::Flat;
 use edit::{Command, Document, How};
 use egui::epaint::Shape;
@@ -154,7 +155,28 @@ fn the_panes_fill_the_space_under_the_bars() {
     let rects = editor.pane_rects();
     assert!(rects.iter().all(|r| r.width() > 0.0 && r.height() > 0.0));
     assert!(rects[0].min.y > 0.0, "the menu is above the panes");
-    assert!((rects[1].max.x - 800.0).abs() < 1.0);
+    let tabs = editor.tab_rects();
+    assert!(
+        tabs.iter()
+            .all(|t| t.min.x > rects[1].max.x && t.max.x <= 800.0)
+    );
+}
+
+#[test]
+fn the_command_panel_opens_the_tab_clicked() {
+    let ctx = egui::Context::default();
+    let mut editor = Editor::new();
+    let texts = frame(&mut editor, &ctx, Vec::new());
+    for tab in Tab::ALL {
+        assert!(
+            texts.iter().any(|(t, _)| t == tab.label()),
+            "{tab:?} is shown"
+        );
+    }
+    assert_eq!(editor.tab(), Tab::Template);
+    click(&mut editor, &ctx, Tab::Console.label());
+    assert_eq!(editor.tab(), Tab::Console);
+    assert!(!editor.document().is_modified(), "only the panel changed");
 }
 
 #[test]

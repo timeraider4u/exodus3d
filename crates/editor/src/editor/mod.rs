@@ -19,6 +19,7 @@ use crate::mode::Mode;
 use crate::outlines::Outlines;
 use crate::panes::{DEFAULT_PANES, PANE_COUNT, Pane, step};
 use crate::preview::{Build, Preview, TEXTURES_FOLDER};
+use crate::tabs::{TAB_COUNT, Tab};
 use crate::view::{Camera, Flat, FlatView, ZOOM_STEP};
 
 /// The window title before the level's name.
@@ -27,6 +28,8 @@ const TITLE: &str = "exodus3d editor";
 const UNTITLED: &str = "Untitled";
 /// The mode of a new window.
 const START_MODE: Mode = Mode::Camera;
+/// The command panel's width when the window opens, in points.
+const PANEL_WIDTH: f32 = 220.0;
 
 /// One level being edited, and how its window shows it.
 pub struct Editor {
@@ -39,6 +42,10 @@ pub struct Editor {
     panes: [Pane; PANE_COUNT],
     current: usize,
     rects: [Rect; PANE_COUNT],
+    /// The command panel's open tab.
+    tab: Tab,
+    /// Where each tab's name was drawn in the last frame.
+    tab_rects: [Rect; TAB_COUNT],
     /// The view of each kind of flat pane, in [`Flat::ALL`] order.
     flat_views: [FlatView; Flat::ALL.len()],
     camera: Camera,
@@ -73,6 +80,8 @@ impl Editor {
             panes: DEFAULT_PANES,
             current: 0,
             rects: [Rect::NOTHING; PANE_COUNT],
+            tab: Tab::ALL[0],
+            tab_rects: [Rect::NOTHING; TAB_COUNT],
             flat_views: [FlatView::default(); Flat::ALL.len()],
             camera: Camera::default(),
             framed: false,
@@ -108,6 +117,19 @@ impl Editor {
         if let Some(slot) = self.panes.get_mut(pane) {
             *slot = kind;
         }
+    }
+
+    /// The command panel's open tab.
+    #[must_use]
+    pub fn tab(&self) -> Tab {
+        self.tab
+    }
+
+    /// Where each tab's name was drawn in the last frame, in points from
+    /// the window's top left, in [`Tab::ALL`] order.
+    #[must_use]
+    pub fn tab_rects(&self) -> [Rect; TAB_COUNT] {
+        self.tab_rects
     }
 
     /// How many quick builds the Texture View has made since the editor
@@ -195,6 +217,10 @@ impl Editor {
             }
             ui.label(status);
         });
+        egui::Panel::right("command")
+            .resizable(true)
+            .default_size(PANEL_WIDTH)
+            .show(ui, |ui| self.command_panel(ui));
         let shown = self.panes.contains(&Pane::Textured);
         let busy = ui.input(|i| i.pointer.any_down());
         self.preview.update(&self.document, shown, busy);
@@ -293,6 +319,20 @@ impl Editor {
                 ui.close();
             }
         });
+    }
+
+    /// The command panel: its tabs, each still empty.
+    fn command_panel(&mut self, ui: &mut Ui) {
+        ui.horizontal_wrapped(|ui| {
+            for tab in Tab::ALL {
+                let response = ui.selectable_label(self.tab == tab, tab.label());
+                if response.clicked() {
+                    self.tab = tab;
+                }
+                self.tab_rects[tab.index()] = response.rect;
+            }
+        });
+        ui.separator();
     }
 
     fn mode_bar(&mut self, ui: &mut Ui) {

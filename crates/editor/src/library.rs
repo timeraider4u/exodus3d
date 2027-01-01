@@ -31,15 +31,6 @@ pub(crate) struct Library {
     previews: HashMap<String, Option<TextureHandle>>,
 }
 
-impl std::fmt::Debug for Library {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Library")
-            .field("folder", &self.folder)
-            .field("names", &self.names)
-            .finish_non_exhaustive()
-    }
-}
-
 impl Library {
     /// Lists `folder` unless it is the one listed already.
     pub(crate) fn follow(&mut self, folder: Option<&Path>) {

@@ -110,14 +110,12 @@ impl Editor {
     /// level, the copy starts again from it.
     fn sky_tab(&mut self, ui: &mut Ui) {
         let sky = self.document.sky();
-        if self.sky.as_ref().is_none_or(|(_, base)| *base != sky) {
-            self.sky = Some((sky.clone(), sky));
+        if self.sky.as_ref().is_some_and(|(_, base)| *base != sky) {
+            self.sky = None;
         }
         let current = self.document.settings().texture.clone();
         let focus = std::mem::take(&mut self.tab_focus);
-        let Some((form, base)) = &mut self.sky else {
-            return;
-        };
+        let (form, base) = self.sky.get_or_insert_with(|| (sky.clone(), sky));
         // The tab's fields, so that Enter applies only while one of them
         // has the focus, and not, say, when it closes a dialog.
         let mut fields = Vec::new();

@@ -92,3 +92,19 @@ fn a_large_image_is_shrunk_to_the_preview_size() {
     };
     assert_eq!(scaled(&empty, PREVIEW_PIXELS).resolution(), [1, 1]);
 }
+
+#[test]
+fn a_missing_folder_lists_nothing_and_deep_folders_stop() {
+    let mut library = Library::default();
+    let missing = std::env::temp_dir().join("editor-library-missing-folder");
+    library.follow(Some(&missing));
+    assert!(library.shown().is_empty());
+    let deep = (0..=super::MAX_DEPTH)
+        .map(|i| format!("d{i}"))
+        .collect::<Vec<_>>()
+        .join("/");
+    let dir = folder("deep", &["top", &format!("{deep}/bottom")]);
+    library.follow(Some(&dir));
+    assert_eq!(library.shown(), ["top"], "too deep to list");
+    std::fs::remove_dir_all(dir).expect("removed");
+}

@@ -176,11 +176,14 @@ fn the_textures_tab_works_from_the_keyboard() {
         "Tab reaches Apply"
     );
     editor.library.filter = "none".to_owned();
-    send(&mut editor, &ctx, key(egui::Key::Tab));
-    send(
-        &mut editor,
-        &ctx,
-        vec![press(egui::Key::Tab, Modifiers::SHIFT)],
+    editor.tab_focus = true;
+    send(&mut editor, &ctx, Vec::new());
+    send(&mut editor, &ctx, vec![egui::Event::Text("s".to_owned())]);
+    // The cursor stays where it was, so the letter may land inside.
+    assert_eq!(
+        editor.library.filter.len(),
+        5,
+        "the filter has the focus again"
     );
     send(&mut editor, &ctx, key(egui::Key::Enter));
     assert_eq!(

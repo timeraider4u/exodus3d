@@ -33,17 +33,23 @@ struct Gpu {
     view: wgpu::TextureView,
 }
 
-fn gpu() -> Option<Gpu> {
+/// A device on a real adapter; `None`, with a note, where there is none,
+/// unless `RENDER_TESTS_REQUIRE_GPU` is set.
+pub(crate) fn device() -> Option<(wgpu::Device, wgpu::Queue)> {
     let instance =
         wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
-    let (_, device, queue) = match pollster::block_on(render::request_device(&instance, None)) {
-        Ok(found) => found,
+    match pollster::block_on(render::request_device(&instance, None)) {
+        Ok((_, device, queue)) => Some((device, queue)),
         Err(error) if std::env::var_os("RENDER_TESTS_REQUIRE_GPU").is_none() => {
             eprintln!("skipped: {error}");
-            return None;
+            None
         }
         Err(error) => panic!("RENDER_TESTS_REQUIRE_GPU is set, but: {error}"),
-    };
+    }
+}
+
+fn gpu() -> Option<Gpu> {
+    let (device, queue) = device()?;
     let texture = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("target"),
         size: extent(),
@@ -222,4 +228,42 @@ fn buffers_grow_for_a_large_frame() {
     }];
     assert_eq!(pixel(&gpu.paint(&mut painter, &primitives), 1, 1), RED);
     painter.free_textures(&mut delta);
+}
+
+#[test]
+fn a_texture_the_editor_draws_is_shown_like_egui_ones() {
+    let Some(gpu) = gpu() else { return };
+    let mut painter = Painter::new(&gpu.device, FORMAT);
+    let own = gpu.device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("own"),
+        size: wgpu::Extent3d {
+            width: TEXELS as u32,
+            height: TEXELS as u32,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: super::TEXTURE_FORMAT,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    let texels = GREEN.repeat(TEXELS * TEXELS);
+    gpu.queue.write_texture(
+        own.as_image_copy(),
+        &texels,
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(TEXELS as u32 * 4),
+            rows_per_image: None,
+        },
+        own.size(),
+    );
+    painter.set_texture(&gpu.device, TEXTURE, &own);
+    let pixels = gpu.paint(
+        &mut painter,
+        &[rect(whole(), Color32::WHITE, TEXTURE, whole())],
+    );
+    assert_eq!(pixel(&pixels, SIZE / 2, SIZE / 2), GREEN);
 }

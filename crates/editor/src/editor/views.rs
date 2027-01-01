@@ -2,12 +2,14 @@
 //! the mouse (`EDITOR_WORKFLOWS.md` 1.3).
 
 use brush::geometry::V3;
-use egui::{Align2, Color32, FontId, Key, Sense, Stroke, StrokeKind, TextStyle, Ui, Vec2, vec2};
+use egui::{
+    Align2, Color32, FontId, Key, Rect, Sense, Stroke, StrokeKind, TextStyle, Ui, Vec2, pos2, vec2,
+};
 
 use super::Editor;
 use crate::draw::{self, Scene};
 use crate::mode::Mode;
-use crate::panes::{Pane, layout};
+use crate::panes::{Pane, layout, texture_id};
 use crate::view::{EMPTY_EXTENT, Flat};
 
 /// Width of a pane's border, in points.
@@ -18,6 +20,8 @@ const CURRENT_BORDER: Color32 = Color32::from_rgb(230, 180, 60);
 const OTHER_BORDER: Color32 = Color32::from_gray(80);
 /// Space between a pane's corner and its name, in points.
 const NAME_INSET: f32 = 4.0;
+/// What a Texture View shows before the level is built.
+pub(super) const NOT_BUILT: &str = "Build Quick BSP (View menu) to see the level";
 /// The names of the axes, for the status bar.
 const AXIS_NAMES: [&str; 3] = ["x", "y", "z"];
 
@@ -72,6 +76,17 @@ impl Editor {
             draw::flat(&painter, flat, view, grid, &scene);
         } else if self.panes[i] == Pane::Wireframe {
             draw::wireframe(&painter, &self.camera, &scene);
+        } else if self.preview.build().is_some() {
+            let whole = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+            painter.image(texture_id(i), rect, whole, Color32::WHITE);
+        } else {
+            painter.text(
+                rect.center(),
+                Align2::CENTER_CENTER,
+                NOT_BUILT,
+                FontId::proportional(TextStyle::Body.resolve(ui.style()).size),
+                ui.visuals().weak_text_color(),
+            );
         }
         let color = if i == self.current {
             CURRENT_BORDER

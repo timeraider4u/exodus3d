@@ -149,6 +149,13 @@ impl Document {
         self.revision != self.saved_revision
     }
 
+    /// A number for the content as it stands: each change gives a new
+    /// one, and undo and redo bring back the number of the content they
+    /// bring back. Opening or starting a level begins again at 0.
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
     /// The level's content.
     pub fn content(&self) -> &Content {
         &self.content

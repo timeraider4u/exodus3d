@@ -694,6 +694,7 @@ dependencies = [
  "egui-winit",
  "pollster",
  "render",
+ "scene",
  "winit",
 ]
 

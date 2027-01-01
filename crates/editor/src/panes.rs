@@ -1,7 +1,7 @@
 //! The four panes of a level window and what each one shows
 //! (`EDITOR_WORKFLOWS.md` 1.1).
 
-use egui::{Rect, pos2};
+use egui::{Rect, TextureId, pos2};
 
 use crate::view::Flat;
 
@@ -72,6 +72,12 @@ pub(crate) fn step(pane: usize, back: bool) -> usize {
     } else {
         (pane + 1) % PANE_COUNT
     }
+}
+
+/// The egui texture that pane `pane` shows when it is a Texture View:
+/// the editor renders into it.
+pub(crate) fn texture_id(pane: usize) -> TextureId {
+    TextureId::User(pane as u64)
 }
 
 /// `area` cut into the panes' rectangles, row by row.

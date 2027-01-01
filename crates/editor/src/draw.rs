@@ -1,11 +1,13 @@
 //! Draws the level into a pane: a flat view's grid and outlines, or the
-//! 3D wireframe (`EDITOR_WORKFLOWS.md` 1.1).
+//! 3D wireframe (`EDITOR_WORKFLOWS.md` 1.1), with the selection
+//! highlighted (1.4).
 //!
 //! Everything is drawn as egui line segments. Lines wholly outside the
 //! pane are left out before egui sees them.
 
-use edit::{Brush, Document, MAX_CHANNEL};
-use egui::{Color32, Painter, Pos2, Rect, Shape, Stroke};
+use brush::geometry::V3;
+use edit::{Brush, Document, ENTITY_PICK_RADIUS, FaceRef, MAX_CHANNEL};
+use egui::{Color32, Painter, Pos2, Rect, Shape, Stroke, vec2};
 
 use crate::outlines::{Edge, Outlines};
 use crate::view::{Camera, Flat, FlatView};
@@ -17,10 +19,15 @@ pub(crate) const MIN_GRID_POINTS: f64 = 8.0;
 const GRID: Color32 = Color32::from_gray(48);
 /// The lines through the origin.
 const AXIS: Color32 = Color32::from_gray(96);
-/// The outlines of selected brushes.
-const SELECTED: Color32 = Color32::from_rgb(255, 80, 60);
+/// The outlines of selected brushes, faces and entities.
+pub(crate) const SELECTED: Color32 = Color32::from_rgb(255, 80, 60);
+/// The marks of entities that are not selected.
+pub(crate) const ENTITY: Color32 = Color32::from_rgb(120, 200, 255);
 /// Width of grid lines and outlines, in points.
 const LINE_WIDTH: f32 = 1.0;
+/// The smallest half side of an entity's mark in a flat view, in points,
+/// so that it stays visible when the view is zoomed out.
+const MIN_MARK_POINTS: f32 = 3.0;
 
 /// What a pane draws: the level and its edges.
 pub(crate) struct Scene<'a> {
@@ -29,19 +36,64 @@ pub(crate) struct Scene<'a> {
 }
 
 impl Scene<'_> {
-    /// Each brush that is drawn, with its edges and colour.
-    fn brushes(&self) -> impl Iterator<Item = (&[Edge], Color32)> {
-        let selected = &self.document.selection().brushes;
-        self.outlines
+    /// Calls `line` for each edge drawn, the selected brushes and faces
+    /// last so that they stay on top; only those when `only_selected`.
+    fn each_line(&self, only_selected: bool, mut line: impl FnMut(V3, V3, Color32)) {
+        let selection = self.document.selection();
+        let visible = || {
+            self.outlines
+                .iter()
+                .filter(|(b, _)| self.document.brush_visible(b))
+        };
+        if !only_selected {
+            for (brush, outline) in visible().filter(|(b, _)| !selection.brushes.contains(&b.id)) {
+                let color = self.group_color(brush);
+                outline.edges.iter().for_each(|&[a, b]| line(a, b, color));
+            }
+        }
+        for (brush, outline) in visible() {
+            if selection.brushes.contains(&brush.id) {
+                outline
+                    .edges
+                    .iter()
+                    .for_each(|&[a, b]| line(a, b, SELECTED));
+            }
+            let first = FaceRef {
+                brush: brush.id,
+                face: 0,
+            };
+            let last = FaceRef {
+                brush: brush.id,
+                face: usize::MAX,
+            };
+            for picked in selection.faces.range(first..=last) {
+                let corners = outline.faces.iter().filter(|(f, _)| *f == picked.face);
+                for (_, corners) in corners {
+                    for (i, &a) in corners.iter().enumerate() {
+                        line(a, corners[(i + 1) % corners.len()], SELECTED);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Each entity drawn, where it stands, in its colour; only the
+    /// selected ones when `only_selected`.
+    fn entities(&self, only_selected: bool) -> impl Iterator<Item = (V3, Color32)> {
+        let selected = &self.document.selection().entities;
+        self.document
+            .content()
+            .entities
             .iter()
-            .filter(|(b, _)| self.document.brush_visible(b))
-            .map(move |(brush, edges)| {
-                let color = if selected.contains(&brush.id) {
-                    SELECTED
-                } else {
-                    self.group_color(brush)
-                };
-                (edges, color)
+            .filter(|e| self.document.entity_selectable(e))
+            .filter_map(move |e| {
+                let picked = selected.contains(&e.id);
+                let at = self.document.origin_of(e)?;
+                match (picked, only_selected) {
+                    (true, _) => Some((at, SELECTED)),
+                    (false, false) => Some((at, ENTITY)),
+                    (false, true) => None,
+                }
             })
     }
 
@@ -65,16 +117,38 @@ fn segment(shapes: &mut Vec<Shape>, rect: Rect, a: Pos2, b: Pos2, color: Color32
     }
 }
 
-/// Draws a flat view: the grid at `grid` units, then the outlines.
+/// Draws a flat view: the grid at `grid` units, then the outlines and
+/// the entities, each a square.
 pub(crate) fn flat(painter: &Painter, flat: Flat, view: &FlatView, grid: u32, scene: &Scene<'_>) {
     let rect = painter.clip_rect();
     let mut shapes = Vec::new();
     grid_lines(&mut shapes, rect, view, grid);
-    for (edges, color) in scene.brushes() {
-        for &[a, b] in edges {
-            let a = view.to_screen(rect, flat.project(a));
-            let b = view.to_screen(rect, flat.project(b));
-            segment(&mut shapes, rect, a, b, color);
+    scene.each_line(false, |a, b, color| {
+        let a = view.to_screen(rect, flat.project(a));
+        let b = view.to_screen(rect, flat.project(b));
+        segment(&mut shapes, rect, a, b, color);
+    });
+    let half = (ENTITY_PICK_RADIUS * view.zoom) as f32;
+    let half = half.max(MIN_MARK_POINTS);
+    for (at, color) in scene.entities(false) {
+        let mark = Rect::from_center_size(
+            view.to_screen(rect, flat.project(at)),
+            vec2(half, half) * 2.0,
+        );
+        let corners = [
+            mark.left_top(),
+            mark.right_top(),
+            mark.right_bottom(),
+            mark.left_bottom(),
+        ];
+        for (i, &a) in corners.iter().enumerate() {
+            segment(
+                &mut shapes,
+                rect,
+                a,
+                corners[(i + 1) % corners.len()],
+                color,
+            );
         }
     }
     painter.extend(shapes);
@@ -103,115 +177,40 @@ fn grid_lines(shapes: &mut Vec<Shape>, rect: Rect, view: &FlatView, grid: u32) {
     }
 }
 
-/// Draws the level as outlines through `camera`.
-pub(crate) fn wireframe(painter: &Painter, camera: &Camera, scene: &Scene<'_>) {
+/// The three lines of an entity's cross in a 3D view, one along each
+/// axis, as wide as a ray still picks it.
+fn cross(at: V3) -> [Edge; 3] {
+    std::array::from_fn(|axis| {
+        let (mut a, mut b) = (at, at);
+        a[axis] -= ENTITY_PICK_RADIUS;
+        b[axis] += ENTITY_PICK_RADIUS;
+        [a, b]
+    })
+}
+
+/// Draws the level as outlines through `camera`, and each entity as a
+/// cross; only the selection when `only_selected`, as over the Texture
+/// View.
+pub(crate) fn wireframe(
+    painter: &Painter,
+    camera: &Camera,
+    scene: &Scene<'_>,
+    only_selected: bool,
+) {
     let rect = painter.clip_rect();
     let mut shapes = Vec::new();
-    for (edges, color) in scene.brushes() {
-        for &[a, b] in edges {
-            if let Some((a, b)) = camera.project_segment(rect, a, b) {
-                segment(&mut shapes, rect, a, b, color);
-            }
+    let mut line = |a, b, color| {
+        if let Some((a, b)) = camera.project_segment(rect, a, b) {
+            segment(&mut shapes, rect, a, b, color);
         }
+    };
+    scene.each_line(only_selected, &mut line);
+    for (at, color) in scene.entities(only_selected) {
+        cross(at).into_iter().for_each(|[a, b]| line(a, b, color));
     }
     painter.extend(shapes);
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{SELECTED, Scene, flat, wireframe};
-    use crate::outlines::Outlines;
-    use crate::view::{Camera, Flat, FlatView};
-    use edit::{Brush, BrushId};
-    use edit::{Command, Document, How};
-    use egui::{Color32, Rect, Shape, pos2};
-
-    /// What a pane draws, as each line's colour.
-    fn lines(draw: impl Fn(&egui::Painter)) -> Vec<Color32> {
-        let ctx = egui::Context::default();
-        let input = egui::RawInput::default();
-        let mut output = ctx.run_ui(input, |ui| {
-            let rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(200.0, 200.0));
-            draw(&ui.painter_at(rect));
-        });
-        let colors = std::mem::take(&mut output.shapes)
-            .into_iter()
-            .filter_map(|clipped| match clipped.shape {
-                Shape::LineSegment { stroke, .. } => Some(stroke.color),
-                _ => None,
-            })
-            .collect();
-        output.drop_without_applying_deltas();
-        colors
-    }
-
-    fn level() -> (Document, Outlines) {
-        let mut document = Document::new();
-        let add = |d: &mut Document, min, max| d.apply(Command::AddBox { min, max }).map(|_| ());
-        add(&mut document, [0.0; 3], [64.0; 3]).expect("added");
-        add(&mut document, [128.0; 3], [192.0; 3]).expect("added");
-        let (_, first) = document.content().brushes().next().expect("a brush");
-        let select = Command::Select {
-            brushes: vec![first.id],
-            entities: Vec::new(),
-            how: How::Replace,
-        };
-        document.apply(select).expect("selected");
-        let mut outlines = Outlines::default();
-        outlines.update(document.content());
-        (document, outlines)
-    }
-
-    #[test]
-    fn a_flat_view_draws_a_grid_and_each_brush_in_its_colour() {
-        let (document, outlines) = level();
-        let scene = Scene {
-            document: &document,
-            outlines: &outlines,
-        };
-        let view = FlatView {
-            centre: [96.0, 96.0],
-            zoom: 1.0,
-        };
-        let colors = lines(|p| flat(p, Flat::Top, &view, 16, &scene));
-        let selected = colors.iter().filter(|&&c| c == SELECTED).count();
-        let white = colors.iter().filter(|&&c| c == Color32::WHITE).count();
-        assert_eq!((selected, white), (12, 12), "12 edges per box");
-        assert!(colors.len() > 24, "and grid lines");
-    }
-
-    #[test]
-    fn a_brush_in_a_missing_group_is_white_and_one_without_faces_has_no_edges() {
-        let document = Document::new();
-        let outlines = Outlines::default();
-        let scene = Scene {
-            document: &document,
-            outlines: &outlines,
-        };
-        let brush = Brush {
-            id: BrushId(1),
-            faces: Vec::new(),
-            name: String::new(),
-            flags: 0,
-            group: 99,
-            hull_size: 1.0,
-            source: None,
-        };
-        assert_eq!(scene.group_color(&brush), Color32::WHITE);
-        assert!(crate::outlines::edges(&brush).is_empty());
-    }
-
-    #[test]
-    fn the_wireframe_draws_what_lies_in_front_of_the_camera() {
-        let (document, outlines) = level();
-        let scene = Scene {
-            document: &document,
-            outlines: &outlines,
-        };
-        let mut camera = Camera::default();
-        camera.frame([0.0; 3], [192.0; 3]);
-        assert_eq!(lines(|p| wireframe(p, &camera, &scene)).len(), 24);
-        camera.yaw += std::f64::consts::PI;
-        assert!(lines(|p| wireframe(p, &camera, &scene)).is_empty());
-    }
-}
+#[path = "draw_tests.rs"]
+mod tests;

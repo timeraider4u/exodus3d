@@ -48,6 +48,12 @@ impl Default for Camera {
     }
 }
 
+/// How many points from a view's centre a slope of 1 is drawn: half the
+/// view's height over the tangent of half the field of view.
+fn focal(rect: Rect) -> f64 {
+    f64::from(rect.height()) * 0.5 / (FIELD_OF_VIEW_DEGREES.to_radians() * 0.5).tan()
+}
+
 impl Camera {
     /// The direction it looks in, of length 1.
     #[must_use]
@@ -148,8 +154,7 @@ impl Camera {
         } else if b[2] < NEAR {
             b = cut(b, a);
         }
-        let focal =
-            f64::from(rect.height()) * 0.5 / (FIELD_OF_VIEW_DEGREES.to_radians() * 0.5).tan();
+        let focal = focal(rect);
         let c = rect.center();
         let screen = |p: V3| {
             let x = f64::from(c.x) + p[0] / p[2] * focal;
@@ -157,6 +162,17 @@ impl Camera {
             pos2(x as f32, y as f32)
         };
         Some((screen(a), screen(b)))
+    }
+
+    /// The ray from the camera through the point drawn at `pos` in
+    /// `rect`: where it starts, and its direction, not of length 1.
+    #[must_use]
+    pub fn ray(&self, rect: Rect, pos: Pos2) -> (V3, V3) {
+        let focal = focal(rect);
+        let d = pos - rect.center();
+        let right = scale(self.right(), f64::from(d.x) / focal);
+        let up = scale(self.up(), -f64::from(d.y) / focal);
+        (self.position, add(self.forward(), add(right, up)))
     }
 
     /// The camera as the engine's renderer takes it, for a view of
@@ -317,5 +333,22 @@ mod tests {
                 "{x} {y} {drawn:?}"
             );
         }
+    }
+
+    #[test]
+    fn the_ray_through_a_point_passes_what_is_drawn_there() {
+        let mut camera = level_camera();
+        camera.yaw = 0.7;
+        camera.pitch = -0.3;
+        let rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(300.0, 200.0));
+        let target = [400.0, 250.0, -60.0];
+        let (at, _) = camera
+            .project_segment(rect, target, target)
+            .expect("in front");
+        let (origin, direction) = camera.ray(rect, at);
+        let to = sub(target, origin);
+        let t = dot(to, direction) / dot(direction, direction);
+        let off = sub(to, direction.map(|d| d * t));
+        assert!(length(off) < 0.5, "misses by {}", length(off));
     }
 }

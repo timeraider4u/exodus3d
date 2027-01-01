@@ -13,7 +13,8 @@ use std::sync::Mutex;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use editor::{Editor, Flat, PANE_COUNT, Pane, Tab, run_watched};
+use edit::Document;
+use editor::{Editor, Flat, Mode, PANE_COUNT, Pane, Tab, run_watched};
 
 /// `xdotool` finds the window by this part of its title.
 const TITLE: &str = "exodus3d editor";
@@ -50,6 +51,8 @@ const VIEW_PANE: usize = 1;
 /// The pane at the bottom left, a Texture View in this test: no step
 /// uses it, so every frame draws a quick build into it.
 const TEXTURED_PANE: usize = 2;
+/// The side of the box the selection steps pick, in units.
+const BOX_SIZE: f64 = 128.0;
 /// How long `xdotool type` waits between keys, in milliseconds.
 const TYPE_DELAY: &str = "20";
 
@@ -127,6 +130,46 @@ const STEPS: &[Step] = &[
             )
         },
         arrived: |e, _| e.tab() == Tab::Console,
+    },
+    Step {
+        name: "A switches to Selection mode",
+        send: || "key a".to_owned(),
+        arrived: |e, _| e.mode() == Mode::Selection,
+    },
+    Step {
+        name: "Ctrl+D deselects the box",
+        send: || "key ctrl+d".to_owned(),
+        arrived: |e, _| e.document().selection().is_empty(),
+    },
+    Step {
+        name: "a click in the Top view selects the box",
+        send: || format!("mousemove --window {WINDOW} {PANE}{TOP_PANE}}} click {LEFT_BUTTON}"),
+        arrived: |e, _| e.document().selection().brushes.len() == 1,
+    },
+    Step {
+        name: "Delete removes it",
+        send: || "key Delete".to_owned(),
+        arrived: |e, _| e.document().content().brushes().count() == 0,
+    },
+    Step {
+        name: "Ctrl+Z brings it back",
+        send: || "key ctrl+z".to_owned(),
+        arrived: |e, _| e.document().content().brushes().count() == 1,
+    },
+    Step {
+        name: "Ctrl+D deselects it again",
+        send: || "key ctrl+d".to_owned(),
+        arrived: |e, _| e.document().selection().is_empty(),
+    },
+    Step {
+        name: "a click in the 3D view selects the box",
+        send: || format!("mousemove --window {WINDOW} {PANE}{VIEW_PANE}}} click {LEFT_BUTTON}"),
+        arrived: |e, _| e.document().selection().brushes.len() == 1,
+    },
+    Step {
+        name: "C switches back to Camera mode",
+        send: || "key c".to_owned(),
+        arrived: |e, _| e.mode() == Mode::Camera,
     },
     // The pauses let each part of a drag arrive in a frame of its own, as
     // a hand would.
@@ -307,6 +350,18 @@ impl Probe {
     }
 }
 
+/// A level with one box, which the selection steps pick in the middle of
+/// the Top and 3D views, where the views first aim.
+fn one_box() -> Document {
+    let mut document = Document::new();
+    let add = edit::Command::AddBox {
+        min: [0.0; 3],
+        max: [BOX_SIZE; 3],
+    };
+    document.apply(add).expect("the box is added");
+    document
+}
+
 fn main() {
     let has_display = std::env::var_os("DISPLAY").is_some();
     let has_xdotool = Command::new("xdotool").arg("version").output().is_ok();
@@ -319,7 +374,7 @@ fn main() {
         return;
     }
     let mut probe = Probe::default();
-    let mut editor = Editor::new();
+    let mut editor = Editor::with_document(one_box());
     editor.set_pane(TEXTURED_PANE, Pane::Textured);
     let result = run_watched(editor, Box::new(move |e| probe.watch(e)));
     for path in [level(), brush::extras::extras_path(&level())] {

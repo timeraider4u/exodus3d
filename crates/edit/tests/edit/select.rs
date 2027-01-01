@@ -156,3 +156,31 @@ fn face_adjustment_selects_faces_and_steps_through_them() {
         },
     );
 }
+
+#[test]
+fn the_camera_entity_is_not_selected_or_picked() {
+    let mut doc = Document::new();
+    let a = add_box(&mut doc, [0.0; 3], [64.0; 3]);
+    let camera = Command::AddEntity {
+        class: "Camera".to_owned(),
+        at: [32.0, 32.0, 100.0],
+    };
+    ok(&mut doc, camera);
+    assert_eq!(doc.content().entities.len(), 2, "the world and the camera");
+    let selection = doc.selection();
+    assert!(selection.entities.is_empty() && selection.brushes.contains(&a));
+    ok(&mut doc, Command::SelectAll);
+    assert!(doc.selection().entities.is_empty());
+    let picked = doc.pick([32.0, 32.0, 110.0], [0.0, 0.0, -1.0]);
+    assert!(
+        matches!(picked, Some(Hit::Face(_))),
+        "the box, not the camera"
+    );
+    let id = doc.content().entities[1].id;
+    let select = Command::Select {
+        brushes: Vec::new(),
+        entities: vec![id],
+        how: How::Replace,
+    };
+    refused(&mut doc, select);
+}

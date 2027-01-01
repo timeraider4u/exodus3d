@@ -7,6 +7,7 @@ use egui::{
 };
 
 use super::Editor;
+use super::select::RECTANGLE;
 use crate::draw::{self, Scene};
 use crate::mode::Mode;
 use crate::panes::{Pane, layout, texture_id};
@@ -54,12 +55,17 @@ impl Editor {
             }
             if response.dragged() && moves_view {
                 self.navigate(self.panes[i], response.drag_delta(), buttons);
+            } else if self.mode == Mode::Selection && !moves_view {
+                self.select_in(ui, i, &response);
             }
             if let (Some(flat), Some(at)) = (self.panes[i].flat(), response.hover_pos()) {
                 let point = self.flat_views[flat.index()].to_world(rect, at);
                 self.pointer = Some(coordinates(flat, point));
             }
             self.draw_pane(ui, i);
+        }
+        if !buttons.left {
+            self.rectangle = None;
         }
     }
 
@@ -75,10 +81,11 @@ impl Editor {
             let view = &self.flat_views[flat.index()];
             draw::flat(&painter, flat, view, grid, &scene);
         } else if self.panes[i] == Pane::Wireframe {
-            draw::wireframe(&painter, &self.camera, &scene);
+            draw::wireframe(&painter, &self.camera, &scene, false);
         } else if self.preview.build().is_some() {
             let whole = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
             painter.image(texture_id(i), rect, whole, Color32::WHITE);
+            draw::wireframe(&painter, &self.camera, &scene, true);
         } else {
             painter.text(
                 rect.center(),
@@ -87,6 +94,10 @@ impl Editor {
                 FontId::proportional(TextStyle::Body.resolve(ui.style()).size),
                 ui.visuals().weak_text_color(),
             );
+        }
+        if let Some(rectangle) = self.rectangle.filter(|r| r.pane == i) {
+            let stroke = Stroke::new(BORDER, RECTANGLE);
+            painter.rect_stroke(rectangle.rect(), 0.0, stroke, StrokeKind::Inside);
         }
         let color = if i == self.current {
             CURRENT_BORDER
@@ -146,16 +157,24 @@ impl Editor {
     }
 
     /// Centres the flat views on the selection, keeping their zoom, and
-    /// turns the camera to it (Ctrl+R).
+    /// turns the camera to it (Ctrl+R). A selected face counts with its
+    /// whole brush.
     pub(super) fn centre_on_selection(&mut self) {
         let content = self.document.content();
-        let boxes = self
-            .document
-            .selection()
+        let selection = self.document.selection();
+        let brushes = selection
             .brushes
             .iter()
-            .filter_map(|&id| content.brush(id)?.bounds());
-        let Some((lo, hi)) = union(boxes) else {
+            .copied()
+            .chain(selection.faces.iter().map(|f| f.brush))
+            .filter_map(|id| content.brush(id)?.bounds());
+        let entities = selection
+            .entities
+            .iter()
+            .filter_map(|&id| content.entities.iter().find(|e| e.id == id))
+            .filter_map(|e| self.document.origin_of(e))
+            .map(|p| (p, p));
+        let Some((lo, hi)) = union(brushes.chain(entities)) else {
             return;
         };
         let centre = [0, 1, 2].map(|a| (lo[a] + hi[a]) * 0.5);

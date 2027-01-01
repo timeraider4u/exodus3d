@@ -121,7 +121,13 @@ impl Document {
                 group,
             }),
         }));
-        self.select(&[], &[id], How::Replace)
+        // The Camera entity cannot be selected; the selection stays.
+        let added = self.content.entities.last();
+        if added.is_some_and(|e| self.entity_selectable(e)) {
+            self.select(&[], &[id], How::Replace)
+        } else {
+            Ok(())
+        }
     }
 
     fn selected_entities(&self) -> Result<Vec<EntityId>, EditError> {

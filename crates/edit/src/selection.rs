@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 
 use brush::extras::brush_flags;
 use brush::geometry::{V3, dot};
+use brush::map::keys::CAMERA_CLASS;
 use serde::{Deserialize, Serialize};
 
 use crate::content::{Brush, BrushId, Entity, EntityId};
@@ -122,9 +123,11 @@ impl Document {
     }
 
     /// Whether an entity can be selected: a point entity, not hidden, in
-    /// a visible group.
+    /// a visible group, and not the Camera entity, which keeps the 3D
+    /// view's camera (`EDITOR_WORKFLOWS.md` 1.3) and moves with it.
     pub fn entity_selectable(&self, entity: &Entity) -> bool {
         entity.brushes.is_empty()
+            && entity.classname() != CAMERA_CLASS
             && self
                 .content
                 .entities

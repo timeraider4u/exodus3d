@@ -73,6 +73,13 @@ first folder named `textures` beside the `.map` or beside a folder above it, so 
 checker. The command panel on the right has the tabs Template, Textures, Groups, Console, Models and
 Sky; they are still empty.
 
+In Selection mode (A), a click in a flat view selects the nearest brush or entity, Ctrl+click adds
+or removes it, and a drag selects what lies wholly inside the rectangle. A click in a 3D view
+selects the brush, or in face adjustment (Page Down) the face, under the pointer; Shift+click takes
+the face's texture. The Edit menu lists the keys: Ctrl+A and Ctrl+D select all and nothing, the
+arrow keys step through the brushes, N makes the selected brush the newest, Delete removes the
+selection, and Ctrl+Z and Ctrl+Y undo and redo.
+
 ## Example programs
 
 Each engine crate has a small program that tries it out on converted files. `<folder>` is the

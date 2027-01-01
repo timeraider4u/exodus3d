@@ -124,3 +124,26 @@ saved in the level as that entity. Neither says what the three numbers are.
   roll in degrees in the map's axes (Z up), yaw anticlockwise from X seen
   from above, pitch positive looking up, roll 0; the untouched default at
   the origin counts as no camera (FN-010, `crates/editor/src/view/saved.rs`).
+
+## Q-007: Which brush a click in a flat view selects (EDITOR_WORKFLOWS 1.4, gap 6)
+
+EDITOR_WORKFLOWS 1.4 says a click in a flat view "selects the nearest brush
+or entity under the pointer". Gap 6 says pointer behaviour was never
+verified, because none of the tools was run.
+
+1. How is "nearest" measured: to the brush's edges, its centre, or its box?
+   When brushes overlap in the view, such as a small brush inside a large
+   one, which one does a click select?
+2. Must the pointer be inside a brush's outline, or does a click just
+   outside its edge still select it? How many pixels away, if so?
+3. Does an entity win over a brush when both are under the pointer, or only
+   when it is nearer?
+
+- Samples: no help; they hold levels, not pointer behaviour.
+- Why it matters: designers used to the old editor expect a click to pick
+  the same brush as before.
+- Until answered: a brush counts when the pointer lies inside its outline or
+  within 6 points of one of its edges. The one with the nearest edge wins,
+  so a small brush inside a large one can be picked. An entity counts within
+  6 points or its pick radius of 8 units, and wins when it is nearer
+  (`crates/editor/src/pick.rs`).

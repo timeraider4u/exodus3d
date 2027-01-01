@@ -1,11 +1,12 @@
 //! What a click in a flat view selects: the brush or entity nearest the
 //! pointer (`EDITOR_WORKFLOWS.md` 1.4).
 //!
-//! The spec does not say how "nearest" is measured (gap 6). Here a brush
-//! is under the pointer when the pointer lies inside its outline or near
-//! one of its edges, and its distance is that to its nearest edge, so
-//! that a small brush inside a large one can still be picked. An entity's
-//! distance is that to its position.
+//! The spec does not say how "nearest" is measured (gap 6, Q-007 in
+//! `docs/SPEC_QUESTIONS.md`). Here a brush is under the pointer when the
+//! pointer lies inside its outline or near one of its edges, and its
+//! distance is that to its nearest edge, so that a small brush inside a
+//! large one can still be picked. An entity's distance is that to its
+//! position.
 
 use brush::geometry::V3;
 use edit::{BrushId, Document, ENTITY_PICK_RADIUS, EntityId};

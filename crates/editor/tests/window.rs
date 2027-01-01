@@ -13,7 +13,7 @@ use std::sync::Mutex;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use editor::{Editor, Flat, PANE_COUNT, run_watched};
+use editor::{Editor, Flat, PANE_COUNT, Pane, run_watched};
 
 /// `xdotool` finds the window by this part of its title.
 const TITLE: &str = "exodus3d editor";
@@ -44,6 +44,9 @@ const PAUSE: &str = "0.2";
 const TOP_PANE: usize = 0;
 /// The pane at the top right, a 3D view in a new window.
 const VIEW_PANE: usize = 1;
+/// The pane at the bottom left, a Texture View in this test: no step
+/// uses it, so every frame draws a quick build into it.
+const TEXTURED_PANE: usize = 2;
 /// How long `xdotool type` waits between keys, in milliseconds.
 const TYPE_DELAY: &str = "20";
 
@@ -162,6 +165,12 @@ const STEPS: &[Step] = &[
         name: "Enter opens the level",
         send: || "key Return".to_owned(),
         arrived: |e, _| e.path() == Some(level().as_path()) && !e.is_asking(),
+    },
+    // Built for the empty level, the new one and the one opened.
+    Step {
+        name: "the Texture View built each level",
+        send: || "sleep 0".to_owned(),
+        arrived: |e, _| e.builds() >= 3,
     },
 ];
 
@@ -287,7 +296,9 @@ fn main() {
         return;
     }
     let mut probe = Probe::default();
-    let result = run_watched(Editor::new(), Box::new(move |e| probe.watch(e)));
+    let mut editor = Editor::new();
+    editor.set_pane(TEXTURED_PANE, Pane::Textured);
+    let result = run_watched(editor, Box::new(move |e| probe.watch(e)));
     for path in [level(), brush::extras::extras_path(&level())] {
         let _ = std::fs::remove_file(path);
     }

@@ -77,12 +77,14 @@ pub struct Built {
 }
 
 /// A position from map axes and units to the engine's.
-pub(crate) fn to_gltf(p: V3, metres_per_unit: f32) -> Vec3 {
+#[must_use]
+pub fn to_gltf(p: V3, metres_per_unit: f32) -> Vec3 {
     to_gltf_direction(p) * metres_per_unit
 }
 
 /// A direction from map axes to the engine's: (x, y, z) → (x, z, −y).
-pub(crate) fn to_gltf_direction(p: V3) -> Vec3 {
+#[must_use]
+pub fn to_gltf_direction(p: V3) -> Vec3 {
     Vec3::new(p[0] as f32, p[2] as f32, -p[1] as f32)
 }
 

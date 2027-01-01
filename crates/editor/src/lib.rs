@@ -6,7 +6,8 @@
 //! turns mouse and keys into the `edit` crate's commands; the document
 //! and its undo history are that crate's. The editor reads and writes a
 //! level's `.map` and side file, and keeps the 3D view's camera in the
-//! level's Camera entity.
+//! level's Camera entity. The Texture View draws a quick build of the
+//! level with the engine's renderer.
 //!
 //! egui is drawn by a small painter of the editor's own, because no
 //! egui-wgpu release works with wgpu 31 yet.
@@ -19,7 +20,9 @@ mod mode;
 mod outlines;
 mod painter;
 mod panes;
+mod preview;
 mod shell;
+mod textured;
 mod view;
 
 pub use editor::Editor;

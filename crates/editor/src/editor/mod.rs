@@ -4,6 +4,8 @@ mod file;
 #[cfg(test)]
 mod file_tests;
 #[cfg(test)]
+mod preview_tests;
+#[cfg(test)]
 mod tests;
 mod views;
 
@@ -16,6 +18,7 @@ use self::file::{Action, Asking};
 use crate::mode::Mode;
 use crate::outlines::Outlines;
 use crate::panes::{DEFAULT_PANES, PANE_COUNT, Pane, step};
+use crate::preview::{Build, Preview, TEXTURES_FOLDER};
 use crate::view::{Camera, Flat, FlatView, ZOOM_STEP};
 
 /// The window title before the level's name.
@@ -44,6 +47,8 @@ pub struct Editor {
     /// The camera the level kept, for the 3D views once they are aimed.
     saved_camera: Option<Camera>,
     outlines: Outlines,
+    /// The quick build the Texture View draws.
+    preview: Preview,
     /// Where the pointer is in a flat view, for the status bar.
     pointer: Option<String>,
     exit: bool,
@@ -73,6 +78,7 @@ impl Editor {
             framed: false,
             saved_camera: None,
             outlines: Outlines::default(),
+            preview: Preview::new(),
             pointer: None,
             exit: false,
         }
@@ -94,6 +100,26 @@ impl Editor {
     #[must_use]
     pub fn panes(&self) -> [Pane; PANE_COUNT] {
         self.panes
+    }
+
+    /// Shows `kind` in pane `pane`, as the View menu does for the
+    /// current pane.
+    pub fn set_pane(&mut self, pane: usize, kind: Pane) {
+        if let Some(slot) = self.panes.get_mut(pane) {
+            *slot = kind;
+        }
+    }
+
+    /// How many quick builds the Texture View has made since the editor
+    /// started.
+    #[must_use]
+    pub fn builds(&self) -> u64 {
+        self.preview.builds()
+    }
+
+    /// The quick build the Texture View draws, if there is one.
+    pub(crate) fn preview_build(&self) -> Option<&Build> {
+        self.preview.build()
     }
 
     /// The pane that keys and the View menu act on.
@@ -161,8 +187,17 @@ impl Editor {
             if let Some(pointer) = &self.pointer {
                 status = format!("{status}, {pointer}");
             }
+            if self.panes[self.current] == Pane::Textured {
+                status = match self.preview.folder() {
+                    Some(folder) => format!("{status}, textures from {}", folder.display()),
+                    None => format!("{status}, no {TEXTURES_FOLDER} folder found"),
+                };
+            }
             ui.label(status);
         });
+        let shown = self.panes.contains(&Pane::Textured);
+        let busy = ui.input(|i| i.pointer.any_down());
+        self.preview.update(&self.document, shown, busy);
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE)
             .show(ui, |ui| self.draw_panes(ui));
@@ -238,6 +273,12 @@ impl Editor {
                     self.panes[self.current] = pane;
                     ui.close();
                 }
+            }
+            ui.separator();
+            ui.checkbox(&mut self.preview.auto, "Auto Rebuild BSP");
+            if ui.button("Build Quick BSP").clicked() {
+                self.preview.rebuild(&self.document);
+                ui.close();
             }
             ui.separator();
             if ui.button("Next pane (F6)").clicked() {

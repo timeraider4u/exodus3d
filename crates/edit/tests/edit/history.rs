@@ -164,3 +164,24 @@ fn marking_saved_clears_the_changes_until_the_next_one() {
     ok(&mut doc, Command::Undo);
     assert!(doc.is_modified(), "undo past the save is a change");
 }
+
+#[test]
+fn undo_and_redo_bring_back_the_revision_of_the_content() {
+    let mut doc = Document::new();
+    assert_eq!(doc.revision(), 0);
+    add_box(&mut doc, [0.0; 3], [64.0; 3]);
+    let one = doc.revision();
+    add_box(&mut doc, [128.0; 3], [192.0; 3]);
+    let two = doc.revision();
+    assert!(one != 0 && two != one);
+    ok(&mut doc, Command::Undo);
+    assert_eq!(doc.revision(), one);
+    ok(&mut doc, Command::Redo);
+    assert_eq!(doc.revision(), two);
+    ok(&mut doc, Command::Undo);
+    add_box(&mut doc, [256.0; 3], [320.0; 3]);
+    assert!(
+        ![0, one, two].contains(&doc.revision()),
+        "a new change, a new number"
+    );
+}

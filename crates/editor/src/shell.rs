@@ -19,6 +19,7 @@ use winit::window::{Window, WindowId};
 
 use crate::editor::Editor;
 use crate::painter::{Painter, Target};
+use crate::textured::TexturedViews;
 
 /// The window's inner size when it opens, in logical pixels.
 const SIZE: (u32, u32) = (1280, 800);
@@ -88,6 +89,7 @@ struct Open {
     window: Arc<Window>,
     gpu: Gpu,
     painter: Painter,
+    textured: TexturedViews,
     egui: egui_winit::State,
     title: String,
     /// When egui wants the next frame, if it does.
@@ -114,6 +116,7 @@ impl Shell {
         );
         let gpu = pollster::block_on(start_gpu(self.display.clone(), Arc::clone(&window)))?;
         let painter = Painter::new(&gpu.device, gpu.config.format);
+        let textured = TexturedViews::new(&gpu.device, &gpu.queue);
         let max_side = gpu.device.limits().max_texture_dimension_2d as usize;
         let egui = egui_winit::State::new(
             egui::Context::default(),
@@ -128,6 +131,7 @@ impl Shell {
             window,
             gpu,
             painter,
+            textured,
             egui,
             title,
             repaint: None,
@@ -148,6 +152,8 @@ impl Shell {
         let painter = &mut open.painter;
         let delta = &mut output.textures_delta;
         painter.set_textures(&open.gpu.device, &open.gpu.queue, delta);
+        let ppp = output.pixels_per_point;
+        open.textured.draw(&self.editor, ppp, painter);
         draw(
             &mut open.gpu,
             &open.window,

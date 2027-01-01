@@ -63,6 +63,15 @@ To open a converted level in TrenchBroom:
    `migrate textures path/to/gedit.txl -o game/textures` gives `game/textures/gedit/*.png`.
 3. In TrenchBroom's preferences, set the game path of Exodus3D to `game`, then open the `.map`.
 
+## The level editor
+
+`cargo run --release -p editor -- [level.map]` opens the level editor, on an empty level or on the
+`.map` given with its side file. Any of its four panes can show the Texture View (View menu): a
+quick build of the level, textured and lit. It reads a face's texture `name` from `name.png` in the
+first folder named `textures` beside the `.map` or beside a folder above it, so a level in
+`game/maps` finds the `game/textures` of step 2 above. A texture that is not there shows as a
+checker.
+
 ## Example programs
 
 Each engine crate has a small program that tries it out on converted files. `<folder>` is the

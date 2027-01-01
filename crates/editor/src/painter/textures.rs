@@ -9,7 +9,7 @@ use render::wgpu;
 
 /// egui's colours are gamma-encoded sRGB, stored as they are: the shader
 /// works in gamma space, as egui expects.
-const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+pub(crate) const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
 /// One texture and the bind group that samples it.
 struct Entry {
@@ -143,6 +143,30 @@ impl Textures {
             view_formats: &[],
             texture_binding_view_dimension: None,
         });
+        let group = self.sampling(device, &texture, options);
+        Entry { texture, group }
+    }
+
+    /// Shows `texture`, which the editor draws itself, as egui's `id`,
+    /// in place of what `id` showed before.
+    pub(crate) fn set_texture(
+        &mut self,
+        device: &wgpu::Device,
+        id: TextureId,
+        texture: &wgpu::Texture,
+    ) {
+        let group = self.sampling(device, texture, TextureOptions::LINEAR);
+        let texture = texture.clone();
+        self.entries.insert(id, Entry { texture, group });
+    }
+
+    /// A bind group that samples `texture` as `options` say.
+    fn sampling(
+        &self,
+        device: &wgpu::Device,
+        texture: &wgpu::Texture,
+        options: TextureOptions,
+    ) -> wgpu::BindGroup {
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         let address = address_mode(options.wrap_mode);
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -153,7 +177,7 @@ impl Textures {
             min_filter: filter(options.minification),
             ..wgpu::SamplerDescriptor::default()
         });
-        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("egui image"),
             layout: &self.layout,
             entries: &[
@@ -166,8 +190,7 @@ impl Textures {
                     resource: wgpu::BindingResource::Sampler(&sampler),
                 },
             ],
-        });
-        Entry { texture, group }
+        })
     }
 }
 

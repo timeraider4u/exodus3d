@@ -3,8 +3,10 @@
 
 use std::f64::consts::{PI, TAU};
 
+use brush::build::{to_gltf, to_gltf_direction};
 use brush::geometry::{V3, add, cross, dot, length, scale, sub};
 use egui::{Pos2, Rect, Vec2, pos2};
+use scene::glam::Mat4;
 
 use super::{EMPTY_EXTENT, FRAME_FILL};
 
@@ -156,11 +158,38 @@ impl Camera {
         };
         Some((screen(a), screen(b)))
     }
+
+    /// The camera as the engine's renderer takes it, for a view of
+    /// `size` pixels: in the engine's axes and metres, as the level build
+    /// turns them, with the wireframe's field of view and near distance,
+    /// so that both 3D views show the level alike.
+    #[must_use]
+    pub(crate) fn to_render(self, size: (u32, u32), metres_per_unit: f32) -> render::Camera {
+        let axis = |v: V3| to_gltf_direction(v).extend(0.0);
+        let eye = to_gltf(self.position, metres_per_unit).extend(1.0);
+        let (w, h) = (size.0.max(1) as f32, size.1.max(1) as f32);
+        // The renderer draws a slope of 1 at (the larger side ÷ zoom)
+        // pixels from the centre, the wireframe at half the height ÷ the
+        // tangent of half the field of view.
+        let half_view = (FIELD_OF_VIEW_DEGREES.to_radians() * 0.5).tan() as f32;
+        render::Camera {
+            transform: Mat4::from_cols(
+                axis(self.right()),
+                axis(self.up()),
+                -axis(self.forward()),
+                eye,
+            ),
+            zoom: w.max(h) * 2.0 * half_view / h,
+            near: NEAR as f32 * metres_per_unit,
+            ..render::Camera::default()
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::Camera;
+    use brush::build::{DEFAULT_METRES_PER_UNIT, to_gltf};
     use brush::geometry::{dot, length, sub};
     use egui::{Rect, pos2, vec2};
     use std::f64::consts::FRAC_PI_2;
@@ -258,5 +287,35 @@ mod tests {
         let before = camera;
         camera.look_at([0.0, 0.0, 0.5]);
         assert_eq!(camera, before, "too close to look at");
+    }
+
+    #[test]
+    fn the_renderer_sees_a_point_where_the_wireframe_draws_it() {
+        let camera = Camera {
+            position: [10.0, -20.0, 30.0],
+            yaw: 0.7,
+            pitch: -0.4,
+        };
+        let (w, h) = (320_u32, 200_u32);
+        let rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(w as f32, h as f32));
+        let ahead = camera.forward();
+        let point = |s: f64| {
+            let p = [0, 1, 2].map(|a| camera.position[a] + 400.0 * ahead[a]);
+            [0, 1, 2].map(|a| p[a] + s * (camera.right()[a] * 90.0 + camera.up()[a] * 50.0))
+        };
+        let (a, b) = camera
+            .project_segment(rect, point(0.0), point(1.0))
+            .expect("in front");
+        let rendered = camera.to_render((w, h), DEFAULT_METRES_PER_UNIT);
+        let matrix = rendered.view_projection(w, h);
+        for (p, drawn) in [(point(0.0), a), (point(1.0), b)] {
+            let clip = matrix * to_gltf(p, DEFAULT_METRES_PER_UNIT).extend(1.0);
+            let x = (clip.x / clip.w + 1.0) * 0.5 * w as f32;
+            let y = (1.0 - clip.y / clip.w) * 0.5 * h as f32;
+            assert!(
+                (x - drawn.x).abs() < 0.01 && (y - drawn.y).abs() < 0.01,
+                "{x} {y} {drawn:?}"
+            );
+        }
     }
 }

@@ -110,6 +110,9 @@ impl Editor {
         match files::write_level(&path, &level) {
             Ok(()) => {
                 self.document.mark_saved();
+                if self.path.as_deref() != Some(path.as_path()) {
+                    self.preview.restart(Some(&path));
+                }
                 self.path = Some(path);
                 if let Some(action) = then {
                     self.carry_out(action);
@@ -143,6 +146,7 @@ impl Editor {
         self.outlines = Outlines::default();
         self.framed = false;
         self.saved_camera = camera;
+        self.preview.restart(self.path.as_deref());
     }
 
     fn tell(&mut self, error: &FileError) {

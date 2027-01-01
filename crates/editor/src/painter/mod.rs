@@ -6,7 +6,7 @@
 //! rectangles, with the textures egui has set.
 
 #[cfg(test)]
-mod gpu_tests;
+pub(crate) mod gpu_tests;
 mod textures;
 
 use egui::epaint::textures::TexturesDelta;
@@ -14,6 +14,7 @@ use egui::epaint::{ClippedPrimitive, Primitive, Vertex};
 use egui::{Pos2, Rect};
 use render::wgpu;
 
+pub(crate) use textures::FORMAT as TEXTURE_FORMAT;
 use textures::Textures;
 
 /// Bytes of one egui vertex: position, uv, colour.
@@ -104,6 +105,17 @@ impl Painter {
         delta: &TexturesDelta,
     ) {
         self.textures.set(device, queue, delta);
+    }
+
+    /// Shows `texture`, which the editor draws itself, as egui's `id`. It
+    /// must be of [`TEXTURE_FORMAT`] and allow texture binding.
+    pub(crate) fn set_texture(
+        &mut self,
+        device: &wgpu::Device,
+        id: egui::TextureId,
+        texture: &wgpu::Texture,
+    ) {
+        self.textures.set_texture(device, id, texture);
     }
 
     /// Drops the textures `delta` frees, after the frame that drew them,

@@ -5,16 +5,20 @@ mod file;
 mod file_tests;
 #[cfg(test)]
 mod preview_tests;
+mod select;
+#[cfg(test)]
+mod select_tests;
 #[cfg(test)]
 mod tests;
 mod views;
 
 use std::path::PathBuf;
 
-use edit::Document;
+use edit::{Adjustment, Document};
 use egui::{Key, Modifiers, Rect, Ui};
 
 use self::file::{Action, Asking};
+use self::select::Rectangle;
 use crate::mode::Mode;
 use crate::outlines::Outlines;
 use crate::panes::{DEFAULT_PANES, PANE_COUNT, Pane, step};
@@ -58,6 +62,10 @@ pub struct Editor {
     preview: Preview,
     /// Where the pointer is in a flat view, for the status bar.
     pointer: Option<String>,
+    /// Why the last command was refused, for the status bar.
+    note: Option<String>,
+    /// The rectangle being dragged to select.
+    rectangle: Option<Rectangle>,
     exit: bool,
 }
 
@@ -89,6 +97,8 @@ impl Editor {
             outlines: Outlines::default(),
             preview: Preview::new(),
             pointer: None,
+            note: None,
+            rectangle: None,
             exit: false,
         }
     }
@@ -206,6 +216,18 @@ impl Editor {
         egui::Panel::bottom("status").show(ui, |ui| {
             let pane = self.panes[self.current].label();
             let mut status = format!("{pane} view, {} mode", self.mode.label());
+            if self.document.settings().adjustment == Adjustment::Faces {
+                status = format!("{status}, face adjustment");
+            }
+            let selection = self.document.selection();
+            let selected =
+                selection.brushes.len() + selection.entities.len() + selection.faces.len();
+            if selected > 0 {
+                status = format!("{status}, {selected} selected");
+            }
+            if let Some(note) = &self.note {
+                status = format!("{status}, {note}");
+            }
             if let Some(pointer) = &self.pointer {
                 status = format!("{status}, {pointer}");
             }
@@ -233,6 +255,7 @@ impl Editor {
     fn keys(&mut self, ui: &Ui) {
         let none = Modifiers::NONE;
         ui.input_mut(|input| {
+            self.selection_keys(input);
             // Shift+F6 first: matching F6 alone ignores Shift.
             for _ in 0..input.count_and_consume_key(Modifiers::SHIFT, Key::F6) {
                 self.current = step(self.current, true);
@@ -292,6 +315,7 @@ impl Editor {
                 ui.close();
             }
         });
+        ui.menu_button("Edit", |ui| self.edit_menu(ui));
         ui.menu_button("View", |ui| {
             for pane in Pane::ALL {
                 let shown = self.panes[self.current] == pane;

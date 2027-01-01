@@ -19,6 +19,18 @@ pub(super) fn frame(
     ctx: &egui::Context,
     events: Vec<Event>,
 ) -> Vec<(String, Rect)> {
+    frame_holding(editor, ctx, events, Modifiers::NONE)
+}
+
+/// [`frame`] with `modifiers` held.
+pub(super) fn frame_holding(
+    editor: &mut Editor,
+    ctx: &egui::Context,
+    events: Vec<Event>,
+    modifiers: Modifiers,
+) -> Vec<(String, Rect)> {
+    let mut events = events;
+    events.insert(0, Event::ModifiersChanged(modifiers));
     let input = RawInput {
         screen_rect: Some(Rect::from_min_max(pos2(0.0, 0.0), pos2(800.0, 600.0))),
         events,
@@ -362,7 +374,7 @@ fn the_status_bar_shows_where_the_pointer_is_in_a_flat_view() {
     let at = editor.pane_rects()[0].center();
     frame(&mut editor, &ctx, vec![Event::PointerMoved(at)]);
     let texts = frame(&mut editor, &ctx, Vec::new());
-    let status = "Top view, Camera mode, x 132, y 132";
+    let status = "Top view, Camera mode, 1 selected, x 132, y 132";
     assert!(texts.iter().any(|(t, _)| t == status), "{texts:?}");
 }
 

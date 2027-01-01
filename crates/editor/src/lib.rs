@@ -8,7 +8,8 @@
 //! level's `.map` and side file, and keeps the 3D view's camera in the
 //! level's Camera entity. The Texture View draws a quick build of the
 //! level with the engine's renderer. A command panel with six tabs is
-//! docked at the window's side.
+//! docked at the window's side. In Selection mode, clicks, rectangles and
+//! keys select brushes, faces and entities (1.4).
 //!
 //! egui is drawn by a small painter of the editor's own, because no
 //! egui-wgpu release works with wgpu 31 yet.
@@ -21,6 +22,7 @@ mod mode;
 mod outlines;
 mod painter;
 mod panes;
+mod pick;
 mod preview;
 mod shell;
 mod tabs;

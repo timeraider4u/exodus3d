@@ -3,6 +3,8 @@
 
 use std::path::PathBuf;
 
+use brush::extras::brush_flags;
+use edit::Adjustment;
 use editor::{Editor, Flat, Mode, PANE_COUNT, Tab, Tool};
 
 use super::{BOX_SIDE, BOX_SIDE_RIGHT, PANE, PANE_RIGHT, TAB, WINDOW};
@@ -24,6 +26,14 @@ const VIEW_PANE: usize = 1;
 pub(super) const BOX_SIZE: f64 = 128.0;
 /// How long `xdotool type` waits between keys, in milliseconds.
 const TYPE_DELAY: &str = "20";
+/// How long `xdotool key` waits between keys that each need a frame of
+/// their own, such as Tab moving the focus, in milliseconds.
+const KEY_DELAY: &str = "100";
+/// How long a double click waits between its clicks, in milliseconds:
+/// well inside egui's 0.3 s.
+const CLICK_DELAY: &str = "80";
+/// The texture offset the Face Attributes steps type.
+const OFFSET: f64 = 8.0;
 
 /// The level the file steps save and open again: a whole path, typed
 /// into the dialog's name field.
@@ -193,6 +203,48 @@ pub(super) const STEPS: &[Step] = &[
         arrived: |e, _| e.tool().is_none(),
     },
     Step {
+        name: "Page Down switches to face adjustment",
+        send: || "key Next".to_owned(),
+        arrived: |e, _| e.document().settings().adjustment == Adjustment::Faces,
+    },
+    Step {
+        name: "a double click in the 3D view opens Face Attributes",
+        send: || double_click(VIEW_PANE),
+        arrived: |e, _| e.is_asking() && e.document().selection().faces.len() == 1,
+    },
+    // The offset field has the focus: Ctrl+A selects its text.
+    Step {
+        name: "Ctrl+A, 8 and Enter set the face's offset",
+        send: || format!("key --delay {KEY_DELAY} ctrl+a 8 Return"),
+        arrived: |e, _| !e.is_asking() && offset(e) == OFFSET,
+    },
+    Step {
+        name: "Page Down switches back to brush adjustment",
+        send: || "key Next".to_owned(),
+        arrived: |e, _| e.document().settings().adjustment == Adjustment::Brushes,
+    },
+    Step {
+        name: "a double click in the Top view opens Brush Attributes",
+        send: || double_click(TOP_PANE),
+        arrived: |e, _| e.is_asking(),
+    },
+    // The name field has the focus; the second Tab reaches Clip.
+    Step {
+        name: "Tab, Tab, Space and Enter make the box a clip brush",
+        send: || format!("key --delay {KEY_DELAY} Tab Tab space Return"),
+        arrived: |e, _| !e.is_asking() && box_flags(e) == brush_flags::CLIP,
+    },
+    Step {
+        name: "Ctrl+Z twice undoes the type and the offset",
+        send: || format!("key --delay {KEY_DELAY} ctrl+z ctrl+z"),
+        arrived: |e, _| box_flags(e) == brush_flags::SOLID && offset(e) == 0.0,
+    },
+    Step {
+        name: "Ctrl+Y twice redoes them",
+        send: || format!("key --delay {KEY_DELAY} ctrl+y ctrl+y"),
+        arrived: |e, _| box_flags(e) == brush_flags::CLIP && offset(e) == OFFSET,
+    },
+    Step {
         name: "C switches back to Camera mode",
         send: || "key c".to_owned(),
         arrived: |e, _| e.mode() == Mode::Camera,
@@ -248,6 +300,11 @@ pub(super) const STEPS: &[Step] = &[
         send: || "key Return".to_owned(),
         arrived: |e, _| e.path() == Some(level().as_path()) && !e.is_asking(),
     },
+    Step {
+        name: "the level opened keeps the type and the offset",
+        send: || "sleep 0".to_owned(),
+        arrived: |e, _| box_flags(e) == brush_flags::CLIP && offset(e) == OFFSET,
+    },
     // Built for the empty level, the new one and the one opened.
     Step {
         name: "the Texture View built each level",
@@ -263,6 +320,28 @@ fn drag(pane: usize, button: u8) -> String {
         "mousemove --window {WINDOW} {PANE}{pane}}} mousedown {button} sleep {PAUSE} \
          mousemove --window {WINDOW} {PANE_RIGHT}{pane}}} sleep {PAUSE} mouseup {button}"
     )
+}
+
+/// `xdotool` arguments that double-click the centre of `pane`.
+fn double_click(pane: usize) -> String {
+    format!(
+        "mousemove --window {WINDOW} {PANE}{pane}}} click --repeat 2 --delay {CLICK_DELAY} \
+         {LEFT_BUTTON}"
+    )
+}
+
+/// The box's brush flags, or 0 without a box.
+fn box_flags(editor: &Editor) -> u32 {
+    let mut brushes = editor.document().content().brushes();
+    brushes.next().map_or(0, |(_, b)| b.flags)
+}
+
+/// The largest texture offset X among the box's faces.
+fn offset(editor: &Editor) -> f64 {
+    let mut brushes = editor.document().content().brushes();
+    brushes.next().map_or(f64::NAN, |(_, b)| {
+        b.faces.iter().map(|f| f.map.shift[0]).fold(0.0, f64::max)
+    })
 }
 
 /// The box's lower and upper corners, or NaN without a box.

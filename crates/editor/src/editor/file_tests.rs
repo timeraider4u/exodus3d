@@ -187,7 +187,7 @@ fn shows(editor: &mut Editor, ctx: &egui::Context, label: &str) -> bool {
 /// Frames of egui's assumed 1/60 s that put more than its 0.3 s
 /// double-click time after earlier clicks, so that they do not make a
 /// double click a triple one.
-const CLICK_GAP_FRAMES: usize = 20;
+pub(super) const CLICK_GAP_FRAMES: usize = 20;
 
 /// Clicks `label` twice in a row, one frame for each press and release.
 fn double_click(editor: &mut Editor, ctx: &egui::Context, label: &str) {
@@ -196,11 +196,20 @@ fn double_click(editor: &mut Editor, ctx: &egui::Context, label: &str) {
     }
     let texts = frame(editor, ctx, Vec::new());
     let (_, rect) = texts.iter().find(|(t, _)| t == label).expect("shown");
-    let at = rect.center();
-    let primary = PointerButton::Primary;
+    double_click_at(editor, ctx, rect.center(), PointerButton::Primary);
+}
+
+/// Clicks `pressed` twice in a row at `at`, one frame for each press and
+/// release.
+pub(super) fn double_click_at(
+    editor: &mut Editor,
+    ctx: &egui::Context,
+    at: egui::Pos2,
+    pressed: PointerButton,
+) {
     frame(editor, ctx, vec![Event::PointerMoved(at)]);
-    for pressed in [true, false, true, false] {
-        frame(editor, ctx, vec![button(at, primary, pressed)]);
+    for down in [true, false, true, false] {
+        frame(editor, ctx, vec![button(at, pressed, down)]);
     }
     frame(editor, ctx, Vec::new());
 }

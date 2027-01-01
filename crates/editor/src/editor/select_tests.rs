@@ -1,4 +1,5 @@
 use super::Editor;
+use super::file_tests::CLICK_GAP_FRAMES;
 use super::tests::{button, click, frame, frame_holding, press, two_boxes};
 use crate::mode::Mode;
 use crate::view::Flat;
@@ -30,7 +31,7 @@ pub(super) fn in_top(editor: &Editor, point: [f64; 2]) -> Pos2 {
 }
 
 /// Where `point` is drawn in the 3D view.
-fn in_3d(editor: &Editor, point: [f64; 3]) -> Pos2 {
+pub(super) fn in_3d(editor: &Editor, point: [f64; 3]) -> Pos2 {
     let rect = editor.pane_rects()[WIREFRAME];
     let (at, _) = editor
         .camera()
@@ -114,6 +115,14 @@ fn a_rectangle_in_a_flat_view_selects_what_lies_inside() {
     assert_eq!(selected(&editor), [first, second]);
 }
 
+/// Waits long enough that the next click does not make a double click
+/// with the last one.
+fn gap(editor: &mut Editor, ctx: &egui::Context) {
+    for _ in 0..CLICK_GAP_FRAMES {
+        frame(editor, ctx, Vec::new());
+    }
+}
+
 #[test]
 fn a_click_in_the_3d_view_picks_a_brush_a_face_or_a_texture() {
     let mut document = Document::new();
@@ -136,10 +145,12 @@ fn a_click_in_the_3d_view_picks_a_brush_a_face_or_a_texture() {
         vec![press(Key::PageDown, Modifiers::NONE)],
     );
     assert_eq!(editor.document().settings().adjustment, Adjustment::Faces);
+    gap(&mut editor, &ctx);
     click_at(&mut editor, &ctx, at, Modifiers::NONE);
     let faces = &editor.document().selection().faces;
     assert!(faces.len() == 1 && faces.iter().all(|f| f.brush == first));
     assert_eq!(editor.document().settings().texture, "wood");
+    gap(&mut editor, &ctx);
     click_at(&mut editor, &ctx, at, Modifiers::SHIFT);
     assert_eq!(editor.document().settings().texture, "stone", "eyedropper");
 }

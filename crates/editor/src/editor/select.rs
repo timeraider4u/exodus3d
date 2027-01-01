@@ -47,6 +47,9 @@ impl Editor {
             self.click(i, at, modifiers);
         }
         let brushes = self.document.settings().adjustment == Adjustment::Brushes;
+        if response.double_clicked() {
+            self.open_attributes(brushes);
+        }
         let dragging = self.start_drag(ui, i, response);
         if !dragging
             && let Some(flat) = self.panes[i].flat()

@@ -11,6 +11,7 @@ mod files;
 mod fragment;
 mod history;
 mod locks;
+mod masks;
 mod models;
 mod paths;
 mod refusals;

@@ -168,6 +168,7 @@ fn brush_attributes_are_checked() {
         Command::SetBrushAttributes(edit::BrushChange {
             name: Some("glass".to_owned()),
             flags: Some(flags),
+            flags_mask: None,
             hull_size: Some(0.5),
         })
     };

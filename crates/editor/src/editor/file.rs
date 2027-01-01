@@ -4,10 +4,10 @@
 
 use std::path::{Path, PathBuf};
 
-use edit::Document;
+use edit::{Command, Document};
 use egui::{Context, Id, Key, Modifiers};
 
-use super::Editor;
+use super::{Editor, attributes};
 use crate::dialog::{Choice, FileDialog, Purpose};
 use crate::files::{self, FileError};
 use crate::outlines::Outlines;
@@ -35,6 +35,8 @@ pub(super) enum Asking {
     Message(String),
     /// The Grid Settings dialog, with the settings as changed so far.
     Grid(edit::Grid),
+    /// A dialog of the Brush menu.
+    Attributes(attributes::Dialog),
 }
 
 impl Editor {
@@ -222,11 +224,19 @@ impl Editor {
                 Some(true) => {
                     let grid = grid.clone();
                     self.asking = None;
-                    self.run(edit::Command::SetGrid(grid));
+                    self.run(Command::SetGrid(grid));
                 }
                 Some(false) => self.asking = None,
                 None => {}
             },
+            Asking::Attributes(dialog) => {
+                if let Some(command) = attributes::show(ctx, dialog) {
+                    self.asking = None;
+                    if let Some(command) = command {
+                        self.run(command);
+                    }
+                }
+            }
             Asking::Message(text) => {
                 let text = text.clone();
                 let modal = egui::Modal::new(Id::unique("message")).show(ctx, |ui| {

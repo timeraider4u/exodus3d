@@ -17,6 +17,7 @@
 //! egui is drawn by a small painter of the editor's own, because no
 //! egui-wgpu release works with wgpu 31 yet.
 
+mod attributes;
 mod dialog;
 mod draw;
 mod editor;

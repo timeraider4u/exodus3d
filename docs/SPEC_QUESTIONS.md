@@ -207,3 +207,23 @@ about shearing.
   units with Snap To Grid off, as 1.6 rounds positions. The opposite edge
   stays in place, so the corners of a box that started on the grid stay on
   it (`crates/editor/src/handles.rs`, `slant`).
+
+## Q-011: What a double click in face adjustment opens (EDITOR_WORKFLOWS 1.5, 1.8)
+
+EDITOR_WORKFLOWS 1.5 says Brush Attributes opens from the Brush menu or by
+a double click. 1.8 lists Face Attributes but names no way to open it, and
+neither section says what a double click does when faces, not brushes, are
+being adjusted.
+
+1. Does a double click on a selected face open Face Attributes, Brush
+   Attributes for its brush, or nothing?
+2. Where was Face Attributes opened in the old editor: a menu, a button on
+   a tab, a key?
+
+- Samples: no help.
+- Why it matters: a double click that opens a dialog also catches two
+  quick clicks on a face, which otherwise select it twice.
+- Until answered: in face adjustment, a double click on a selected face
+  opens Face Attributes, and in brush adjustment one on a selected brush
+  opens Brush Attributes. Face Attributes is also in the Brush menu
+  (`crates/editor/src/editor/attributes.rs`, `open_attributes`).

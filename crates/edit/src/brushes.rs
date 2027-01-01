@@ -162,10 +162,7 @@ impl Document {
                 .map_or(Ok(()), |b| self.holder_changeable(b))?;
         }
         if let Some(flags) = change.flags {
-            for id in &brushes {
-                let Some(brush) = self.content.brush(*id) else {
-                    continue;
-                };
+            for brush in brushes.iter().filter_map(|id| self.content.brush(*id)) {
                 let new = change.merged_flags(brush.flags, flags);
                 if (new & brush_flags::TYPES).count_ones() != 1 {
                     return Err(EditError::Invalid(format!(

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use edit::{Command, Document};
 use egui::{Context, Id, Key, Modifiers};
 
-use super::Editor;
+use super::{Editor, attributes};
 use crate::dialog::{Choice, FileDialog, Purpose};
 use crate::files::{self, FileError};
 use crate::outlines::Outlines;
@@ -35,12 +35,8 @@ pub(super) enum Asking {
     Message(String),
     /// The Grid Settings dialog, with the settings as changed so far.
     Grid(edit::Grid),
-    /// The Brush Attributes dialog.
-    Brush(crate::attributes::BrushForm),
-    /// The Face Attributes dialog.
-    Face(crate::attributes::FaceForm),
-    /// Texture Scale or Scale World, with the number typed so far.
-    Scale(super::attributes::Scaling, f64),
+    /// A dialog of the Brush menu.
+    Attributes(attributes::Dialog),
 }
 
 impl Editor {
@@ -233,7 +229,14 @@ impl Editor {
                 Some(false) => self.asking = None,
                 None => {}
             },
-            Asking::Brush(_) | Asking::Face(_) | Asking::Scale(..) => self.show_attributes(ctx),
+            Asking::Attributes(dialog) => {
+                if let Some(command) = attributes::show(ctx, dialog) {
+                    self.asking = None;
+                    if let Some(command) = command {
+                        self.run(command);
+                    }
+                }
+            }
             Asking::Message(text) => {
                 let text = text.clone();
                 let modal = egui::Modal::new(Id::unique("message")).show(ctx, |ui| {

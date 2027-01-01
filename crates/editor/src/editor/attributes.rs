@@ -29,6 +29,37 @@ pub(super) enum Scaling {
     World,
 }
 
+/// A dialog of the Brush menu, with what it has changed so far.
+#[derive(Debug, Clone)]
+pub(super) enum Dialog {
+    /// Brush Attributes.
+    Brush(BrushForm),
+    /// Face Attributes.
+    Face(FaceForm),
+    /// Texture Scale or Scale World, with the number typed so far.
+    Scale(Scaling, f64),
+}
+
+/// Draws `dialog` for one frame. Once it ends, `Some` with the command
+/// to send: none after Cancel, or after OK with nothing changed.
+pub(super) fn show(ctx: &Context, dialog: &mut Dialog) -> Option<Option<Command>> {
+    let (answer, command) = match dialog {
+        Dialog::Brush(form) => {
+            let answer = brush_dialog(ctx, form);
+            (answer, form.change().map(Command::SetBrushAttributes))
+        }
+        Dialog::Face(form) => {
+            let answer = face_dialog(ctx, form);
+            (answer, form.change().map(Command::SetFaceAttributes))
+        }
+        Dialog::Scale(scaling, value) => {
+            let answer = scale_dialog(ctx, *scaling, value);
+            (answer, Some(scale_command(*scaling, *value)))
+        }
+    };
+    answer.map(|ok| command.filter(|_| ok))
+}
+
 impl Editor {
     /// The Brush menu.
     pub(super) fn brush_menu(&mut self, ui: &mut Ui) {
@@ -48,11 +79,11 @@ impl Editor {
         }
         if ui.button("Texture Scale...").clicked() {
             let scale = self.first_scale();
-            self.asking = Some(Asking::Scale(Scaling::Texture, scale));
+            self.asking = Some(Asking::Attributes(Dialog::Scale(Scaling::Texture, scale)));
             ui.close();
         }
         if ui.button("Scale World...").clicked() {
-            self.asking = Some(Asking::Scale(Scaling::World, 1.0));
+            self.asking = Some(Asking::Attributes(Dialog::Scale(Scaling::World, 1.0)));
             ui.close();
         }
         ui.separator();
@@ -84,7 +115,7 @@ impl Editor {
     /// Opens Brush Attributes on the selected brushes.
     pub(super) fn open_brush_attributes(&mut self) {
         match BrushForm::of(&self.document) {
-            Some(form) => self.asking = Some(Asking::Brush(form)),
+            Some(form) => self.asking = Some(Asking::Attributes(Dialog::Brush(form))),
             None => self.note = Some(NO_BRUSH.to_owned()),
         }
     }
@@ -92,7 +123,7 @@ impl Editor {
     /// Opens Face Attributes on the target faces.
     pub(super) fn open_face_attributes(&mut self) {
         match FaceForm::of(&self.document) {
-            Some(form) => self.asking = Some(Asking::Face(form)),
+            Some(form) => self.asking = Some(Asking::Attributes(Dialog::Face(form))),
             None => self.note = Some(NO_FACE.to_owned()),
         }
     }
@@ -105,45 +136,6 @@ impl Editor {
             .first()
             .and_then(|f| content.brush(f.brush)?.faces.get(f.face))
             .map_or(content.info.draw_scale, |f| f.map.scale[0].abs())
-    }
-
-    /// Draws the open attribute or scale dialog, and acts on its answer.
-    pub(super) fn show_attributes(&mut self, ctx: &Context) {
-        match &mut self.asking {
-            Some(Asking::Brush(form)) => {
-                let answer = brush_dialog(ctx, form);
-                let change = form.change();
-                self.ended(answer, || change.map(Command::SetBrushAttributes));
-            }
-            Some(Asking::Face(form)) => {
-                let answer = face_dialog(ctx, form);
-                let change = form.change();
-                self.ended(answer, || change.map(Command::SetFaceAttributes));
-            }
-            Some(Asking::Scale(scaling, value)) => {
-                let scaling = *scaling;
-                let answer = scale_dialog(ctx, scaling, value);
-                let value = *value;
-                self.ended(answer, || Some(scale_command(scaling, value)));
-            }
-            _ => {}
-        }
-    }
-
-    /// Sends what a dialog ended with: `command` after OK, nothing after
-    /// Cancel; `None` while it stays open.
-    fn ended(&mut self, answer: Option<bool>, command: impl FnOnce() -> Option<Command>) {
-        match answer {
-            Some(true) => {
-                let command = command();
-                self.asking = None;
-                if let Some(command) = command {
-                    self.run(command);
-                }
-            }
-            Some(false) => self.asking = None,
-            None => {}
-        }
     }
 }
 

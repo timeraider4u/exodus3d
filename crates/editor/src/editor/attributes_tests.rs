@@ -1,14 +1,15 @@
 use brush::extras::{brush_flags, face_flags};
-use edit::{Adjustment, Command, Document, FaceRef, How};
+use edit::{Adjustment, Command, Definitions, Document, FaceRef, How};
 use egui::{Event, Key, Modifiers, PointerButton};
 
 use super::Editor;
-use super::attributes::Scaling;
+use super::attributes::{Dialog, Scaling};
 use super::drag_tests::{key, last_box};
 use super::file::Asking;
 use super::file_tests::double_click_at;
-use super::select_tests::{in_3d, in_top, selecting};
+use super::select_tests::{TOP, in_3d, in_top, selecting};
 use super::tests::{click, frame, press, two_boxes};
+use crate::view::Flat;
 
 /// The selected brush's flags.
 fn flags(editor: &Editor) -> u32 {
@@ -48,7 +49,10 @@ fn brush_menu(editor: &mut Editor, ctx: &egui::Context, item: &str) {
 fn brush_attributes_set_the_type_in_one_undo_step() {
     let (mut editor, ctx) = selecting(two_boxes());
     brush_menu(&mut editor, &ctx, "Brush Attributes...");
-    assert!(matches!(editor.asking, Some(Asking::Brush(_))));
+    assert!(matches!(
+        editor.asking,
+        Some(Asking::Attributes(Dialog::Brush(_)))
+    ));
     click(&mut editor, &ctx, "Clip");
     click(&mut editor, &ctx, "Detail");
     click(&mut editor, &ctx, "OK");
@@ -131,7 +135,8 @@ fn defaults_clear_the_flags_of_every_face() {
 fn texture_scale_and_scale_world_send_their_number() {
     let (mut editor, ctx) = selecting(two_boxes());
     brush_menu(&mut editor, &ctx, "Texture Scale...");
-    let Some(Asking::Scale(Scaling::Texture, scale)) = &mut editor.asking else {
+    let Some(Asking::Attributes(Dialog::Scale(Scaling::Texture, scale))) = &mut editor.asking
+    else {
         panic!("Texture Scale asks: {:?}", editor.asking);
     };
     *scale *= 2.0;
@@ -147,7 +152,7 @@ fn texture_scale_and_scale_world_send_their_number() {
         assert_eq!(face.map.scale, [doubled; 2]);
     }
     brush_menu(&mut editor, &ctx, "Scale World...");
-    let Some(Asking::Scale(Scaling::World, factor)) = &mut editor.asking else {
+    let Some(Asking::Attributes(Dialog::Scale(Scaling::World, factor))) = &mut editor.asking else {
         panic!("Scale World asks: {:?}", editor.asking);
     };
     *factor = 2.0;
@@ -158,7 +163,7 @@ fn texture_scale_and_scale_world_send_their_number() {
 #[test]
 fn reset_brush_restores_the_mapping() {
     let (mut editor, ctx) = selecting(two_boxes());
-    editor.asking = Some(Asking::Scale(Scaling::Texture, 3.0));
+    editor.asking = Some(Asking::Attributes(Dialog::Scale(Scaling::Texture, 3.0)));
     frame(&mut editor, &ctx, Vec::new());
     click(&mut editor, &ctx, "OK");
     brush_menu(&mut editor, &ctx, "Reset Brush");
@@ -179,7 +184,7 @@ fn a_double_click_on_a_brush_opens_its_attributes() {
     let (mut editor, ctx) = selecting(two_boxes());
     let at = in_top(&editor, [32.0, 32.0]);
     double_click_at(&mut editor, &ctx, at, PointerButton::Primary);
-    let Some(Asking::Brush(form)) = &editor.asking else {
+    let Some(Asking::Attributes(Dialog::Brush(form))) = &editor.asking else {
         panic!("Brush Attributes opens: {:?}", editor.asking);
     };
     assert_eq!(form.count, 1);
@@ -234,7 +239,7 @@ fn a_double_click_on_a_face_opens_its_attributes() {
     key(&mut editor, &ctx, Key::PageDown, Modifiers::NONE);
     let at = in_3d(&editor, [232.0; 3]);
     double_click_at(&mut editor, &ctx, at, PointerButton::Primary);
-    let Some(Asking::Face(form)) = &editor.asking else {
+    let Some(Asking::Attributes(Dialog::Face(form))) = &editor.asking else {
         panic!("Face Attributes opens: {:?}", editor.asking);
     };
     assert_eq!(form.count, 1);
@@ -243,10 +248,31 @@ fn a_double_click_on_a_face_opens_its_attributes() {
 #[test]
 fn a_double_click_on_nothing_opens_nothing() {
     let (mut editor, ctx) = selecting(two_boxes());
-    let at = in_top(&editor, [-500.0, -500.0]);
+    let at = in_top(&editor, [132.0, 132.0]);
+    assert!(editor.pane_rects()[TOP].contains(at), "between the boxes");
     double_click_at(&mut editor, &ctx, at, PointerButton::Primary);
     assert!(editor.asking.is_none());
     key(&mut editor, &ctx, Key::PageDown, Modifiers::NONE);
     double_click_at(&mut editor, &ctx, at, PointerButton::Primary);
     assert!(editor.asking.is_none());
+}
+
+#[test]
+fn brush_attributes_tick_the_content_names() {
+    let mut document = two_boxes();
+    let text = r#"{"format": "exodus3d entity definitions", "version": 1,
+        "contents": [{"name": "Water", "bit": 65536}], "classes": []}"#;
+    document.set_definitions(Definitions::read(text).expect("read"));
+    let (mut editor, ctx) = selecting(document);
+    brush_menu(&mut editor, &ctx, "Brush Attributes...");
+    click(&mut editor, &ctx, "Water");
+    click(&mut editor, &ctx, "OK");
+    assert_eq!(flags(&editor), brush_flags::SOLID | 1 << 16);
+}
+
+#[test]
+fn show_brush_centres_the_views_on_the_selection() {
+    let (mut editor, ctx) = selecting(two_boxes());
+    brush_menu(&mut editor, &ctx, "Show Brush");
+    assert_eq!(editor.flat_view(Flat::Top).centre, [232.0, 232.0]);
 }

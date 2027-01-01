@@ -11,7 +11,7 @@ use egui::{CursorIcon, Modifiers, PointerButton, Pos2, Response, Ui};
 
 use super::Editor;
 use crate::gesture::{Preview, plane_delta, swept, turn_in_view};
-use crate::handles::{BAND_POINTS, Grip, grip, scaled, slant};
+use crate::handles::{BAND_POINTS, Grip, Slant, grip, scaled, slant};
 use crate::mode::Tool;
 use crate::view::Flat;
 
@@ -187,16 +187,19 @@ impl Editor {
                 let (key, value) = self.entity_value(drag, id, setting)?;
                 Some(Command::SetField { key, value })
             }
-            Kind::Scale { .. } | Kind::Shear { .. } => Some(match self.preview_of(drag)? {
-                Preview::Scale { to: (min, max), .. } => Command::Scale { min, max },
-                Preview::Shear { slant, .. } => Command::Shear {
+            Kind::Scale { grip, of } => {
+                let (min, max) = self.scaled_box(drag, grip, of);
+                Some(Command::Scale { min, max })
+            }
+            Kind::Shear { grip, .. } => {
+                let slant = self.slant_of(drag, grip)?;
+                Some(Command::Shear {
                     axis: slant.axis,
                     along: slant.along,
                     amount: slant.amount,
                     fixed: slant.fixed,
-                },
-                _ => return None,
-            }),
+                })
+            }
         }
     }
 
@@ -230,17 +233,30 @@ impl Editor {
                 })
             }
             Kind::Entity { .. } => None,
-            Kind::Scale { grip, of } => {
-                let delta = [drag.to[0] - drag.from[0], drag.to[1] - drag.from[1]];
-                let to = scaled(drag.flat, of, grip, delta, grid.step(), grid.locked_axes);
-                Some(Preview::Scale { from: of, to })
-            }
-            Kind::Shear { grip, of } => {
-                let delta = [drag.to[0] - drag.from[0], drag.to[1] - drag.from[1]];
-                let slant = slant(drag.flat, grip, delta, grid.step(), grid.locked_axes)?;
-                Some(Preview::Shear { slant, of })
-            }
+            Kind::Scale { grip, of } => Some(Preview::Scale {
+                from: of,
+                to: self.scaled_box(drag, grip, of),
+            }),
+            Kind::Shear { grip, of } => Some(Preview::Shear {
+                slant: self.slant_of(drag, grip)?,
+                of,
+            }),
         }
+    }
+
+    /// The box a Scale drag holding `grip` of the box `of` gives, snapped.
+    fn scaled_box(&self, drag: &Drag, grip: Grip, of: (V3, V3)) -> (V3, V3) {
+        let grid = &self.document.settings().grid;
+        let delta = [drag.to[0] - drag.from[0], drag.to[1] - drag.from[1]];
+        scaled(drag.flat, of, grip, delta, grid.step(), grid.locked_axes)
+    }
+
+    /// The shear a Shear drag holding `grip` gives, snapped; none when
+    /// the edge would slide along a locked axis.
+    fn slant_of(&self, drag: &Drag, grip: Grip) -> Option<Slant> {
+        let grid = &self.document.settings().grid;
+        let delta = [drag.to[0] - drag.from[0], drag.to[1] - drag.from[1]];
+        slant(drag.flat, grip, delta, grid.step(), grid.locked_axes)
     }
 
     /// The status bar's text while an entity's field is dragged: the

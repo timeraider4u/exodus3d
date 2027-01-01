@@ -226,6 +226,12 @@ mod tests {
             ..top_right
         };
         assert_eq!(top_left.scale_icon(), CursorIcon::ResizeNwSe);
+        let bottom = Grip {
+            u: None,
+            v: Some(Side::Lower),
+        };
+        assert_eq!(bottom.scale_icon(), CursorIcon::ResizeVertical);
+        assert_eq!(bottom.shear_icon(), Some(CursorIcon::ResizeHorizontal));
     }
 
     #[test]

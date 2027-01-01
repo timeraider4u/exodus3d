@@ -224,6 +224,11 @@ mod tests {
         };
         assert_eq!(upper.apply([0.0, 0.0, 0.0]), [16.0, 0.0, 0.0]);
         assert_eq!(upper.apply([0.0, 0.0, 16.0]), [8.0, 0.0, 16.0]);
+        let flat = Preview::Shear {
+            slant: slant(Side::Lower),
+            of: ([0.0; 3], [16.0, 16.0, 0.0]),
+        };
+        assert_eq!(flat.apply([4.0; 3]), [4.0; 3], "nothing to slant along");
     }
 
     #[test]

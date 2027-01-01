@@ -2,10 +2,11 @@
 //! `angles` (`EDITOR_WORKFLOWS.md` 1.3, spec 7.2).
 //!
 //! The spec does not say what the three angles mean, so this editor
-//! defines them (FN-010): pitch, yaw and roll in degrees,
-//! in the map's axes; yaw anticlockwise from X seen from above, pitch
-//! positive looking up, roll always 0. The old editor's untouched Camera,
-//! at the origin with the class's default angles, counts as no camera.
+//! defines them until it does (FN-010, Q-006): pitch, yaw and roll in
+//! degrees, in the map's axes; yaw anticlockwise from X seen from above,
+//! pitch positive looking up, roll always 0. The old editor's untouched
+//! Camera, at the origin with the class's default angles, counts as no
+//! camera.
 
 use std::f64::consts::{PI, TAU};
 

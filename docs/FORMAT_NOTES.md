@@ -192,4 +192,5 @@ centre, normal, texture and texture coordinates (spec 4.7, 6.6a).
   origin with the default angles counts as no saved camera, and the 3D view
   takes in the whole level instead. Saving updates the first Camera entity,
   or adds one at the end. Levels saved by the old editor with a moved
-  camera may open looking the wrong way.
+  camera may open looking the wrong way. The question is Q-006 in
+  `docs/SPEC_QUESTIONS.md`.

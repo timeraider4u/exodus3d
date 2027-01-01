@@ -13,7 +13,7 @@ use std::sync::Mutex;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use editor::{Editor, Flat, PANE_COUNT, Pane, run_watched};
+use editor::{Editor, Flat, PANE_COUNT, Pane, Tab, run_watched};
 
 /// `xdotool` finds the window by this part of its title.
 const TITLE: &str = "exodus3d editor";
@@ -32,6 +32,9 @@ const PANE: &str = "{pane ";
 /// Stands for a point [`DRAG`] pixels right of a pane's centre, when
 /// followed by the pane's number and `}`.
 const PANE_RIGHT: &str = "{right of pane ";
+/// Stands for the centre of the command panel's tab N, when followed by
+/// N and `}`.
+const TAB: &str = "{tab ";
 /// How far the drag steps move the mouse, in pixels.
 const DRAG: i32 = 60;
 /// X's number for the left mouse button.
@@ -115,6 +118,16 @@ const STEPS: &[Step] = &[
         },
         arrived: |e, _| e.current() == PANE_COUNT - 1,
     },
+    Step {
+        name: "click a tab",
+        send: || {
+            format!(
+                "mousemove --window {WINDOW} {TAB}{}}} click {LEFT_BUTTON}",
+                Tab::Console.index()
+            )
+        },
+        arrived: |e, _| e.tab() == Tab::Console,
+    },
     // The pauses let each part of a drag arrive in a frame of its own, as
     // a hand would.
     Step {
@@ -183,9 +196,14 @@ fn drag(pane: usize, button: u8) -> String {
     )
 }
 
-/// `text` with each pane placeholder replaced by its point in pixels.
-fn place(text: &str, centres: &[(f32, f32)]) -> String {
+/// `text` with each pane and tab placeholder replaced by its point in
+/// pixels.
+fn place(text: &str, centres: &[(f32, f32)], tabs: &[(f32, f32)]) -> String {
     let mut out = text.to_owned();
+    for (i, &(x, y)) in tabs.iter().enumerate() {
+        let (x, y) = (x as i32, y as i32);
+        out = out.replace(&format!("{TAB}{i}}}"), &format!("{x} {y}"));
+    }
     for (i, &(x, y)) in centres.iter().enumerate() {
         let (x, y) = (x as i32, y as i32);
         out = out.replace(&format!("{PANE}{i}}}"), &format!("{x} {y}"));
@@ -252,7 +270,12 @@ impl Probe {
             .get_or_insert_with(|| xdotool(&["search", "--name", TITLE]));
         let rects = editor.pane_rects();
         let centres: Vec<(f32, f32)> = rects.iter().map(|r| (r.center().x, r.center().y)).collect();
-        let send = place(&(step.send)(), &centres);
+        let tabs: Vec<(f32, f32)> = editor
+            .tab_rects()
+            .iter()
+            .map(|r| (r.center().x, r.center().y))
+            .collect();
+        let send = place(&(step.send)(), &centres, &tabs);
         let args: Vec<String> = send
             .split_whitespace()
             .map(|a| {

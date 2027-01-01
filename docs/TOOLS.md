@@ -70,7 +70,8 @@ To open a converted level in TrenchBroom:
 quick build of the level, textured and lit. It reads a face's texture `name` from `name.png` in the
 first folder named `textures` beside the `.map` or beside a folder above it, so a level in
 `game/maps` finds the `game/textures` of step 2 above. A texture that is not there shows as a
-checker.
+checker. The command panel on the right has the tabs Template, Textures, Groups, Console, Models and
+Sky; they are still empty.
 
 ## Example programs
 

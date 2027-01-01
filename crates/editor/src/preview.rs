@@ -18,7 +18,7 @@ use scene::{Image, Scene};
 /// The name of the folder a level's textures are read from.
 pub(crate) const TEXTURES_FOLDER: &str = "textures";
 /// The extension of texture files.
-const TEXTURE_EXTENSION: &str = "png";
+pub(crate) const TEXTURE_EXTENSION: &str = "png";
 
 /// A build of the level, as the Texture View draws it.
 pub(crate) struct Build {
@@ -129,7 +129,7 @@ pub(crate) fn textures_folder(map: &Path) -> Option<PathBuf> {
 }
 
 /// The texture `name` from `folder`, if it is there and reads as a PNG.
-fn read_texture(folder: &Path, name: &str) -> Option<Image> {
+pub(crate) fn read_texture(folder: &Path, name: &str) -> Option<Image> {
     let path = folder.join(format!("{name}.{TEXTURE_EXTENSION}"));
     let bytes = std::fs::read(path).ok()?;
     Image::from_png(Some(name.to_owned()), &bytes).ok()

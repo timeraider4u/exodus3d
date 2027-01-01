@@ -71,18 +71,20 @@ impl Editor {
         });
     }
 
-    /// The command panel: its tabs, each still empty.
+    /// The command panel: its tabs, then the open one's contents.
     pub(super) fn command_panel(&mut self, ui: &mut Ui) {
         ui.horizontal_wrapped(|ui| {
             for tab in Tab::ALL {
                 let response = ui.selectable_label(self.tab == tab, tab.label());
-                if response.clicked() {
+                if response.clicked() && self.tab != tab {
                     self.tab = tab;
+                    self.tab_focus = true;
                 }
                 self.tab_rects[tab.index()] = response.rect;
             }
         });
         ui.separator();
+        self.tab_contents(ui);
     }
 
     /// The modes, then the tools; a tool clicked again is put away.

@@ -40,7 +40,7 @@ pub(super) fn in_3d(editor: &Editor, point: [f64; 3]) -> Pos2 {
     at
 }
 
-fn click_at(editor: &mut Editor, ctx: &egui::Context, at: Pos2, modifiers: Modifiers) {
+pub(super) fn click_at(editor: &mut Editor, ctx: &egui::Context, at: Pos2, modifiers: Modifiers) {
     let primary = PointerButton::Primary;
     let down = vec![Event::PointerMoved(at), button(at, primary, true)];
     frame_holding(editor, ctx, down, modifiers);

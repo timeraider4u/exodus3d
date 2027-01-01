@@ -24,6 +24,7 @@ mod editor;
 mod files;
 mod gesture;
 mod handles;
+mod library;
 mod mode;
 mod outlines;
 mod painter;

@@ -13,6 +13,9 @@ mod file_tests;
 mod grid;
 #[cfg(test)]
 mod handles_tests;
+mod panels;
+#[cfg(test)]
+mod panels_tests;
 #[cfg(test)]
 mod preview_tests;
 mod select;
@@ -30,6 +33,7 @@ use egui::{Key, Modifiers, Rect, Ui};
 use self::drag::Drag;
 use self::file::{Action, Asking};
 use self::select::Rectangle;
+use crate::library::Library;
 use crate::mode::{Mode, Tool};
 use crate::outlines::Outlines;
 use crate::panes::{DEFAULT_PANES, PANE_COUNT, Pane, step};
@@ -81,6 +85,12 @@ pub struct Editor {
     tool: Option<Tool>,
     /// The selection being dragged.
     drag: Option<Drag>,
+    /// The textures the Textures tab lists.
+    library: Library,
+    /// The Sky tab's copy of the sky, and the level's sky it started from.
+    sky: Option<(edit::Sky, edit::Sky)>,
+    /// Whether the open tab's first field still has to take the focus.
+    tab_focus: bool,
     exit: bool,
 }
 
@@ -116,6 +126,9 @@ impl Editor {
             rectangle: None,
             tool: None,
             drag: None,
+            library: Library::default(),
+            sky: None,
+            tab_focus: false,
             exit: false,
         }
     }
@@ -172,6 +185,18 @@ impl Editor {
         self.preview.builds()
     }
 
+    /// The names of the textures the last quick build read from the
+    /// level's textures folder.
+    #[must_use]
+    pub fn built_textures(&self) -> Vec<&str> {
+        let images = self.preview.build().map(|b| b.scene.images.as_slice());
+        images
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|i| i.name.as_deref())
+            .collect()
+    }
+
     /// The quick build the Texture View draws, if there is one.
     pub(crate) fn preview_build(&self) -> Option<&Build> {
         self.preview.build()
@@ -226,8 +251,9 @@ impl Editor {
 
     /// Draws the window's interface for one frame and acts on its input.
     pub fn ui(&mut self, ui: &mut Ui) {
-        // A dialog takes the keys, such as letters typed into a name.
-        if self.asking.is_none() {
+        // A dialog or a text field takes the keys, such as letters typed
+        // into a name.
+        if self.asking.is_none() && !ui.ctx().text_edit_focused() {
             self.keys(ui);
         }
         egui::Panel::top("menu").show(ui, |ui| {

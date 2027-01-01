@@ -227,3 +227,21 @@ being adjusted.
   opens Face Attributes, and in brush adjustment one on a selected brush
   opens Brush Attributes. Face Attributes is also in the Brush menu
   (`crates/editor/src/editor/attributes.rs`, `open_attributes`).
+
+## Q-012: The unit of the sky's rotation speed (EDITOR_WORKFLOWS 1.9, FORMAT_SPEC 6.10)
+
+EDITOR_WORKFLOWS 1.9 says the Sky tab sets "a rotation speed in degrees
+per second". FORMAT_SPEC 6.10 says the level file stores "the speed in
+degrees per minute (since 1.26)", and is marked as checked against files.
+
+1. Which unit does the Sky tab show: the one the file stores, or does it
+   convert?
+2. Which unit does the engine turn the sky by?
+
+- Samples: not checked; the example in 6.10 stores 5, which reads as slow
+  in either unit.
+- Why it matters: a speed read in the wrong unit turns the sky 60 times
+  too fast or too slow.
+- Until answered: the Sky tab follows 6.10, says "degrees per minute" and
+  stores the value as typed (`crates/editor/src/editor/panels.rs`,
+  `SPEED_LABEL`).

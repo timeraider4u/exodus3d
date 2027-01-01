@@ -231,6 +231,17 @@ fn the_dialogs_work_from_the_keyboard_alone() {
         1,
         "Ctrl+A stayed in the field"
     );
+    send(&mut editor, &ctx, vec![press(Key::Z, Modifiers::COMMAND)]);
+    let (_, last) = editor
+        .document()
+        .content()
+        .brushes()
+        .last()
+        .expect("a brush");
+    assert_eq!(
+        last.faces[0].map.shift[0], 0.0,
+        "the editor's keys work again"
+    );
 }
 
 #[test]
